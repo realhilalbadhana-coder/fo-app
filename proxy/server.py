@@ -701,8 +701,6 @@ class Handler(BaseHTTPRequestHandler):
                 self._google_callback(started)
             if path == "/api/auth/google/done":
                 self._google_done(started)
-            if path == "/api/auth/google/exchange":
-                self._google_exchange(started)
             if path == "/api/auth/github/start":
                 self._github_start(started)
                 return
@@ -779,6 +777,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/auth/github/exchange":
                 self._github_exchange(started)
+                return
+            if path == "/api/auth/google/exchange":
+                self._google_exchange(started)
                 return
             if path == "/api/chat":
                 self._pending_body = self._read_json()
