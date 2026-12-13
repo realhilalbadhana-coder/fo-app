@@ -104,9 +104,13 @@ private fun AuthScreen(onSignedIn: () -> Unit, onSignedUp: (SignupResult) -> Uni
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
+            text = "Asterion",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        Text(
             text = if (creating) "Create an account" else "Sign in",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.SemiBold,
+            style = MaterialTheme.typography.titleMedium,
         )
         OutlinedTextField(
             value = phone,
@@ -262,7 +266,7 @@ private fun ChatScreen(onSignedOut: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                text = "Fo",
+                text = "DAX",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
@@ -295,7 +299,7 @@ private fun ChatScreen(onSignedOut: () -> Unit) {
                 value = draft,
                 onValueChange = { draft = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Message Fo") },
+                placeholder = { Text("Message DAX") },
                 maxLines = 5,
                 enabled = !thinking,
             )
@@ -385,6 +389,6 @@ private fun ThinkingRow(seconds: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-        Text(text = "  Fo is thinking\u2026 ${seconds}s", style = MaterialTheme.typography.bodyMedium)
+        Text(text = "  DAX is thinking\u2026 ${seconds}s", style = MaterialTheme.typography.bodyMedium)
     }
 }
