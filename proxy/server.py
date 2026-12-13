@@ -755,7 +755,10 @@ class Handler(BaseHTTPRequestHandler):
             [message_text, profile_line(data), " ".join(data.get("facts") or [])]
         )
 
+        t_upstream = time.monotonic()
         answer, conversation_id, status = ask_fo(build_prompt(message_text, data), conversation_id)
+        upstream_ms = int((time.monotonic() - t_upstream) * 1000)
+        t_guard = time.monotonic()
         codes = evaluate(answer, data, message_text, context_text)
         guarded = False
         if codes:
@@ -781,6 +784,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 answer = rewritten
 
+        guard_ms = int((time.monotonic() - t_guard) * 1000)
+        t_store = time.monotonic()
         data["conversationId"] = conversation_id
         data = note_facts(data, message_text)
         data = append_turn(data, "user", message_text)
@@ -788,6 +793,7 @@ class Handler(BaseHTTPRequestHandler):
         STORE.save_data(account_id, data)
         STORE.guard_add(_own_tokens(data), account_id)
 
+        store_ms = int((time.monotonic() - t_store) * 1000)
         latency_ms = int((time.monotonic() - started) * 1000)
         self._send(
             200,
@@ -795,6 +801,12 @@ class Handler(BaseHTTPRequestHandler):
                 "answer": answer,
                 "conversationId": conversation_id,
                 "latencyMs": latency_ms,
+                "timingMs": {
+                    "upstream": upstream_ms,
+                    "guard": guard_ms,
+                    "store": store_ms,
+                    "instanceUptimeSeconds": int(time.time() - STARTED_AT),
+                },
                 "status": status,
                 "guarded": guarded,
             },
