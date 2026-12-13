@@ -50,7 +50,7 @@ fun CreateProfileScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(Palette.page)
-            .padding(horizontal = 26.dp),
+            .padding(horizontal = 30.dp),
     ) {
         Spacer(Modifier.height(28.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -84,15 +84,17 @@ fun CreateProfileScreen(
         Text(
             text = "Create your Profile",
             color = Palette.textPrimary,
-            fontSize = 27.sp,
+            fontSize = 40.sp,
+            lineHeight = 44.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = (-0.4).sp,
         )
         Spacer(Modifier.height(10.dp))
         Text(
             text = "One account, an email and a password. You get a recovery code at the end; keep it.",
+            modifier = Modifier.padding(end = 30.dp),
             color = Palette.textSecondary,
-            fontSize = 13.sp,
+            fontSize = 12.5.sp,
             lineHeight = 18.sp,
         )
         Spacer(Modifier.height(26.dp))
@@ -121,7 +123,7 @@ fun CreateProfileScreen(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(54.dp)
                 .background(
                     brush = Brush.horizontalGradient(
                         listOf(Palette.buttonStart, Palette.buttonMid, Palette.buttonEnd),
@@ -146,11 +148,11 @@ fun CreateProfileScreen(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Already here ? ", color = Palette.textPrimary, fontSize = 12.5.sp)
+            Text("Already here ? ", color = Palette.textPrimary, fontSize = 13.sp)
             Text(
                 text = "Sign in",
                 color = Palette.link,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 textDecoration = TextDecoration.Underline,
                 modifier = Modifier.clickable(enabled = !busy, onClick = onBack),
             )
@@ -170,7 +172,7 @@ private fun AuthField(
     enabled: Boolean = true,
 ) {
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(label, color = Palette.label, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = Palette.label, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(10.dp))
         BasicTextField(
             value = value,
