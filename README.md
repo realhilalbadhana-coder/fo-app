@@ -44,6 +44,45 @@ from Fo's `get_fo_conversation`.
 
 `{ok, service, wajoConfigured, uptimeSeconds, usersWithConversation, time}`
 
+## Accounts (phase 2)
+
+Every account owns its data; nothing is keyed by an install id any more.
+
+- `POST /api/signup {phone, password}` -> account id, a one-time recovery code,
+  access token, refresh token. Password is scrypt-hashed with a random salt.
+- `POST /api/signin {phone, password}` -> tokens. Five wrong passwords lock the
+  account for 15 minutes; the reply says so.
+- `POST /api/refresh {refreshToken}` -> new access token.
+- `POST /api/recover {phone, recoveryCode, newPassword}` -> tokens, and every
+  existing session is invalidated.
+- `POST /api/signout-all` (Bearer) -> bumps the account's session version, which
+  invalidates every access and refresh token issued before it.
+- `GET /api/me` (Bearer) -> account id, masked phone, canary result.
+
+Tokens are HMAC-SHA256 over a compact payload (account id, session version,
+kind, expiry) and the server derives the account id from the token only. A body
+field naming a different account, or a conversation id that is not this
+account's, gets 401.
+
+Per-account data: `foapp:v2:data:<accountId>` is an AES-GCM blob holding the
+conversation id, recent turns and stated facts. The key is
+HKDF(server secret, info="acct:<accountId>"), so one account's blob is not
+readable with another account's key. The cross-account guard index stores only
+HMAC hashes of stated facts (`foapp:v2:guard`), so the guard can recognise
+another account's words in an answer without ever reading their plaintext.
+
+Limits: chat 30/min per account and 60/min per IP, sign-in attempts 40/10 min
+per IP, account creation 5/day per IP.
+
+The server secret comes from `AUTH_SECRET` and `MEMORY_SECRET`. When those are
+unset the process generates one and keeps it in Redis, which is weaker (whoever
+holds Redis then holds the secret next to the ciphertext); set them in Render to
+close that gap.
+
+The canary runs per account: every 6 hours it asks the account-owner question as
+up to five accounts, records the result on each account row, and exposes only
+aggregate numbers in `/api/health`.
+
 ## Per-user memory and the answer guard (phase 1.1)
 
 Fo is a personal assistant on one Wajo account, so it recalls the account
@@ -66,6 +105,17 @@ exists to reduce.
   user's stated name or place and (b) any term in `PROTECTED_TERMS`, which lists
   the account owner's identifying words. A hit means one retry with a stricter
   prefix; a second hit returns a plain apology instead of the answer.
+- **Pre-send guard patterns**: second-person claims about the person, email
+  addresses, phone numbers, links containing a protected term, and mid-sentence
+  capitalised names the user never used.
+- **Rewrite pass**: one re-ask of Fo with "remove every personal name, place,
+  contact detail and link", re-checked; a second failure returns a refusal
+  template instead of the answer.
+- **Counters** in `/api/health`: requests, guardHits, patternHits, rewrites,
+  refusals, signups, signins, unauthorized, rateLimited, lockedOut.
+- **Canary**: the account-owner question asked on a schedule, per account,
+  checking the raw answer before any guard; failures are logged loudly and
+  counted.
 - `GET /api/health` reports `memoryBackend` (redis or memory) and how many
   protected terms are loaded.
 

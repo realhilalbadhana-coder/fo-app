@@ -432,6 +432,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _send(self, status, obj):
         body = json.dumps(obj).encode()
+        if status >= 400:
+            self.close_connection = True
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -439,6 +441,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
         self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        if status >= 400:
+            self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(body)
 
@@ -566,6 +570,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._log("POST", path, 200, started)
                 return
             if path == "/api/chat":
+                self._pending_body = self._read_json()
                 account_id, record = self._require_account()
                 if not account_id:
                     self._log("POST", path, 401, started)
@@ -704,7 +709,7 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------------ chat
     def _chat(self, account_id, record, started):
-        body = self._read_json()
+        body = getattr(self, "_pending_body", None) or self._read_json()
         claimed = str(body.get("userId") or "").strip()
         message = body.get("message")
         requested = str(body.get("conversationId") or "").strip()
