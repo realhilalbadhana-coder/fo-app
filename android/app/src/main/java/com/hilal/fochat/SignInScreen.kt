@@ -55,7 +55,7 @@ private fun PageBackground() {
     val pageWidthPx = with(density) { 393.dp.toPx() }
     val pageHeightPx = with(density) { 852.dp.toPx() }
     val widePx = with(density) { 900.dp.toPx() }
-    val corePx = with(density) { 470.dp.toPx() }
+    val corePx = with(density) { 520.dp.toPx() }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -72,6 +72,13 @@ private fun PageBackground() {
                     colors = listOf(Palette.bloomCore, Palette.bloom, Palette.bloomFade, Palette.page),
                     center = Offset(pageWidthPx, pageHeightPx),
                     radius = corePx,
+                ),
+            )
+            .background(
+                Brush.radialGradient(
+                    colors = listOf(Palette.bloomCore, Palette.bloom, Palette.bloomFade),
+                    center = Offset(pageWidthPx, pageHeightPx),
+                    radius = with(density) { 240.dp.toPx() },
                 ),
             ),
     )
@@ -145,8 +152,8 @@ private fun UnderlineField(
 private fun GlassPill(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
-            .width(92.dp)
-            .height(46.dp)
+            .width(96.dp)
+            .height(48.dp)
             .background(Palette.pillFill, RoundedCornerShape(14.dp))
             .border(1.dp, Palette.pillBorder, RoundedCornerShape(14.dp)),
         contentAlignment = Alignment.Center,
@@ -229,10 +236,10 @@ fun SignInScreen(
             Spacer(Modifier.height(12.dp))
             Text(
                 text = Copy.subhead,
-                modifier = Modifier.padding(end = 74.dp),
+                modifier = Modifier.padding(end = 104.dp),
                 color = Palette.textSecondary,
-                fontSize = 12.sp,
-                lineHeight = 17.sp,
+                fontSize = 11.5.sp,
+                lineHeight = 16.sp,
             )
             Spacer(Modifier.height(46.dp))
             UnderlineField(
@@ -331,14 +338,18 @@ fun SignInScreen(
             Spacer(Modifier.weight(1f))
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                // The Google pill returns here once the Google OAuth client exists.
+                // Left slot: Google, the moment its client id exists.
+                Spacer(Modifier.width(96.dp))
+                // Centre slot: Apple, once there is a paid Apple developer account.
+                Spacer(Modifier.width(96.dp))
                 GlassPill {
                     Box(Modifier.clickable(enabled = !busy, onClick = onGitHub)) { GitHubMark() }
                 }
             }
-            Spacer(Modifier.height(190.dp))
+            Spacer(Modifier.height(150.dp))
         }
     }
 }
