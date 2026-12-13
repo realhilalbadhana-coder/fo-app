@@ -21,9 +21,9 @@ object Palette {
     val buttonEnd = Color(0xFF3B2C4A)
 
     // The bloom behind the page, rising from the bottom right.
-    val bloomCore = Color(0xE6FFFFFF)
-    val bloom = Color(0x8CFFFFFF)
-    val bloomWide = Color(0x33FFFFFF)
+    val bloomCore = Color(0xFFFFFFFF)
+    val bloom = Color(0xB3FFFFFF)
+    val bloomWide = Color(0x40FFFFFF)
     val bloomFade = Color(0x1AFFFFFF)
 
     // A faint light along the button's edge.
