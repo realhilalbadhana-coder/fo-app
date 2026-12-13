@@ -560,6 +560,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/recover":
                 self._recover(started)
                 return
+            if path == "/api/delete-account":
+                self._pending_body = self._read_json()
+                account_id, record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                self._delete_account(account_id, record, started)
+                return
             if path == "/api/signout-all":
                 account_id, _record = self._require_account()
                 if not account_id:
@@ -671,7 +679,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _refresh(self, started):
         body = self._read_json()
-        account_id, record = STORE.verify(str(body.get("refreshToken") or ""), "refresh")
+        account_id, record = STORE.verify_refresh(str(body.get("refreshToken") or ""))
         if not account_id:
             bump("unauthorized")
             raise UpstreamError(401, "invalid_token", "That refresh token is not valid any more. Sign in again.")
@@ -772,7 +780,7 @@ class Handler(BaseHTTPRequestHandler):
         data = append_turn(data, "user", message_text)
         data = append_turn(data, "assistant", answer)
         STORE.save_data(account_id, data)
-        STORE.guard_add(_own_tokens(data))
+        STORE.guard_add(_own_tokens(data), account_id)
 
         latency_ms = int((time.monotonic() - started) * 1000)
         self._send(
@@ -786,6 +794,15 @@ class Handler(BaseHTTPRequestHandler):
             },
         )
         self._log("POST", "/api/chat", 200, started)
+
+    def _delete_account(self, account_id, record, started):
+        body = getattr(self, "_pending_body", None) or {}
+        password = str(body.get("password") or "")
+        if not auth.check_password(password, record.get("passwordSalt"), record.get("passwordHash")):
+            raise UpstreamError(401, "wrong_credentials", "That password does not match this account.")
+        result = STORE.delete_account(account_id)
+        self._send(200, result)
+        self._log("POST", "/api/delete-account", 200, started)
 
     def _history(self, account_id, started):
         query = (self.path or "").split("?", 1)[1] if "?" in (self.path or "") else ""

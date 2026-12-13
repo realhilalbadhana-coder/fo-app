@@ -16,13 +16,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,7 +41,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -47,25 +57,156 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) {
-                    ChatScreen()
-                }
+                Surface(modifier = Modifier.fillMaxSize()) { App() }
             }
         }
     }
 }
 
-private data class ChatMessage(
-    val id: String = UUID.randomUUID().toString(),
-    val fromUser: Boolean,
-    val text: String,
-    val isError: Boolean = false,
-)
+@Composable
+private fun App() {
+    val context = LocalContext.current
+    var signedIn by remember { mutableStateOf(TokenStore.signedIn(context)) }
+    var pendingSignup by remember { mutableStateOf<SignupResult?>(null) }
+
+    val signup = pendingSignup
+    when {
+        signup != null -> RecoveryCodeScreen(
+            result = signup,
+            onSaved = {
+                pendingSignup = null
+                signedIn = true
+            },
+        )
+        signedIn -> ChatScreen(onSignedOut = { signedIn = false })
+        else -> AuthScreen(
+            onSignedIn = { signedIn = true },
+            onSignedUp = { pendingSignup = it },
+        )
+    }
+}
 
 @Composable
-fun ChatScreen() {
+private fun AuthScreen(onSignedIn: () -> Unit, onSignedUp: (SignupResult) -> Unit) {
     val context = LocalContext.current
-    val userId = remember { DeviceId.get(context) }
+    val scope = rememberCoroutineScope()
+    var creating by remember { mutableStateOf(false) }
+    var phone by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text(
+            text = if (creating) "Create an account" else "Sign in",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+        )
+        OutlinedTextField(
+            value = phone,
+            onValueChange = { phone = it },
+            label = { Text("Phone number") },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !busy,
+        )
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            label = { Text("Password") },
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !busy,
+        )
+        if (creating) {
+            Text(
+                text = "At least 8 characters.",
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+        error?.let {
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        Button(
+            onClick = {
+                error = null
+                busy = true
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        if (creating) Api.signup(context, phone.trim(), password)
+                        else Api.signin(context, phone.trim(), password)
+                    }
+                    busy = false
+                    when (result) {
+                        is ApiResult.Ok -> {
+                            if (creating) onSignedUp(result.value as SignupResult) else onSignedIn()
+                        }
+                        is ApiResult.Failure -> error = result.message
+                    }
+                }
+            },
+            enabled = !busy && phone.isNotBlank() && password.isNotBlank(),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (creating) "Create account" else "Sign in")
+        }
+        TextButton(onClick = { creating = !creating; error = null }, enabled = !busy) {
+            Text(if (creating) "I already have an account" else "I need an account")
+        }
+        if (busy) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Text("  Working\u2026", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecoveryCodeScreen(result: SignupResult, onSaved: () -> Unit) {
+    var confirmed by remember { mutableStateOf(false) }
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text("Save your recovery code", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Text(
+            "This code is shown once. It is the only way back into your account if you forget your password.",
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        Text(
+            text = result.recoveryCode,
+            style = MaterialTheme.typography.headlineMedium,
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.Bold,
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
+            Text("I saved this code somewhere safe", style = MaterialTheme.typography.bodyMedium)
+        }
+        Button(onClick = onSaved, enabled = confirmed, modifier = Modifier.fillMaxWidth()) {
+            Text("Continue")
+        }
+    }
+}
+
+@Composable
+private fun ChatScreen(onSignedOut: () -> Unit) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
 
@@ -74,6 +215,9 @@ fun ChatScreen() {
     var draft by remember { mutableStateOf("") }
     var thinking by remember { mutableStateOf(false) }
     var thinkingSeconds by remember { mutableIntStateOf(0) }
+    var showDelete by remember { mutableStateOf(false) }
+    var deletePassword by remember { mutableStateOf("") }
+    var deleteError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(thinking) {
         if (!thinking) return@LaunchedEffect
@@ -97,27 +241,42 @@ fun ChatScreen() {
         thinking = true
         val sentConversation = conversationId
         scope.launch {
-            val result = withContext(Dispatchers.IO) { Api.chat(userId, text, sentConversation) }
+            val result = withContext(Dispatchers.IO) { Api.chat(context, text, sentConversation) }
             thinking = false
             when (result) {
                 is ApiResult.Ok -> {
-                    conversationId = result.conversationId
-                    messages = messages + ChatMessage(fromUser = false, text = result.answer)
+                    conversationId = result.value.conversationId
+                    messages = messages + ChatMessage(fromUser = false, text = result.value.answer)
                 }
                 is ApiResult.Failure -> {
                     messages = messages + ChatMessage(fromUser = false, text = result.message, isError = true)
+                    if (result.signedOut) onSignedOut()
                 }
             }
         }
     }
 
     Column(modifier = Modifier.fillMaxSize().imePadding()) {
-        Text(
-            text = "Fo",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Fo",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = { showDelete = true }) { Text("Delete account") }
+            TextButton(
+                onClick = {
+                    scope.launch {
+                        withContext(Dispatchers.IO) { Api.signOutEverywhere(context) }
+                        onSignedOut()
+                    }
+                },
+            ) { Text("Sign out") }
+        }
 
         LazyColumn(
             state = listState,
@@ -125,18 +284,13 @@ fun ChatScreen() {
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(messages, key = { it.id }) { message ->
-                MessageBubble(message)
-            }
+            items(messages, key = { it.id }) { message -> MessageBubble(message) }
             if (thinking) {
                 item(key = "thinking") { ThinkingRow(thinkingSeconds) }
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
@@ -149,12 +303,53 @@ fun ChatScreen() {
                 onClick = { send() },
                 enabled = !thinking && draft.isNotBlank(),
                 modifier = Modifier.padding(start = 8.dp),
-            ) {
-                Text("Send")
-            }
+            ) { Text("Send") }
         }
     }
+
+    if (showDelete) {
+        AlertDialog(
+            onDismissRequest = { showDelete = false; deleteError = null },
+            title = { Text("Delete your account?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This wipes your account, your chat memory and everything stored about you. It cannot be undone.")
+                    OutlinedTextField(
+                        value = deletePassword,
+                        onValueChange = { deletePassword = it },
+                        label = { Text("Your password") },
+                        visualTransformation = PasswordVisualTransformation(),
+                    )
+                    deleteError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    scope.launch {
+                        val result = withContext(Dispatchers.IO) { Api.deleteAccount(context, deletePassword) }
+                        when (result) {
+                            is ApiResult.Ok -> {
+                                showDelete = false
+                                onSignedOut()
+                            }
+                            is ApiResult.Failure -> deleteError = result.message
+                        }
+                    }
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDelete = false; deleteError = null }) { Text("Cancel") }
+            },
+        )
+    }
 }
+
+private data class ChatMessage(
+    val id: String = UUID.randomUUID().toString(),
+    val fromUser: Boolean,
+    val text: String,
+    val isError: Boolean = false,
+)
 
 @Composable
 private fun MessageBubble(message: ChatMessage) {
@@ -190,9 +385,6 @@ private fun ThinkingRow(seconds: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-        Text(
-            text = "  Fo is thinking\u2026 ${seconds}s",
-            style = MaterialTheme.typography.bodyMedium,
-        )
+        Text(text = "  Fo is thinking\u2026 ${seconds}s", style = MaterialTheme.typography.bodyMedium)
     }
 }

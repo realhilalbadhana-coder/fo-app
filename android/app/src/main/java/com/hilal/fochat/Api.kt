@@ -1,5 +1,6 @@
 package com.hilal.fochat
 
+import android.content.Context
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.IOException
@@ -7,66 +8,154 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
 
-sealed class ApiResult {
-    data class Ok(val answer: String, val conversationId: String, val latencyMs: Int) : ApiResult()
-    data class Failure(val message: String) : ApiResult()
+sealed class ApiResult<out T> {
+    data class Ok<T>(val value: T) : ApiResult<T>()
+    data class Failure(val message: String, val signedOut: Boolean = false) : ApiResult<Nothing>()
 }
+
+data class ChatReply(val answer: String, val conversationId: String, val latencyMs: Int)
+
+data class SignupResult(val accountId: String, val recoveryCode: String)
 
 /** Talks to the proxy. The Wajo key never reaches this app. */
 object Api {
     private val baseUrl = BuildConfig.API_BASE_URL.trimEnd('/')
 
-    fun chat(userId: String, message: String, conversationId: String?): ApiResult {
-        val payload = JSONObject().put("userId", userId).put("message", message)
-        if (conversationId != null) payload.put("conversationId", conversationId)
-        val body = payload.toString()
+    private class HttpError(val code: Int, val body: String) : Exception("http $code")
 
-        var connection: HttpURLConnection? = null
+    private fun post(path: String, body: JSONObject, token: String?, readTimeoutMs: Int = 95_000): JSONObject {
+        val connection = (URL("$baseUrl$path").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15_000
+            this.readTimeout = readTimeoutMs
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            setRequestProperty("Accept", "application/json")
+            if (token != null) setRequestProperty("Authorization", "Bearer $token")
+        }
         return try {
-            connection = (URL("$baseUrl/api/chat").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 15_000
-                readTimeout = 95_000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                setRequestProperty("Accept", "application/json")
-            }
-            connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else (connection.errorStream ?: connection.inputStream)
             val text = stream.bufferedReader().use(BufferedReader::readText)
-            if (code in 200..299) {
-                val json = JSONObject(text)
-                val answer = json.optString("answer")
-                val conversation = json.optString("conversationId")
-                if (answer.isBlank()) {
-                    ApiResult.Failure("The server answered with an empty reply (HTTP $code).")
-                } else {
-                    ApiResult.Ok(answer, conversation, json.optInt("latencyMs"))
-                }
-            } else {
-                ApiResult.Failure(describeError(code, text))
-            }
-        } catch (e: SocketTimeoutException) {
-            ApiResult.Failure("The server took too long to answer (over 95 seconds). Check your connection and try again.")
-        } catch (e: IOException) {
-            ApiResult.Failure("Can't reach the server. Check your internet connection and try again (${e.javaClass.simpleName}).")
+            if (code in 200..299) JSONObject(text) else throw HttpError(code, text)
         } finally {
-            connection?.disconnect()
+            connection.disconnect()
         }
     }
 
-    private fun describeError(code: Int, text: String): String {
+    private fun errorMessage(code: Int, body: String): String {
         val message = try {
-            JSONObject(text).optJSONObject("error")?.optString("message")
+            JSONObject(body).optJSONObject("error")?.optString("message")
         } catch (e: Exception) {
             null
         }
         return when {
             !message.isNullOrBlank() -> message
-            code == 504 -> "The server waited too long for Fo (HTTP 504). Try again."
-            code == 502 -> "The server could not get an answer from Fo (HTTP 502). Try again."
+            code == 504 -> "The server waited too long for an answer (HTTP 504). Try again."
+            code == 502 -> "The server could not get an answer (HTTP 502). Try again."
             else -> "The server returned an error (HTTP $code)."
         }
+    }
+
+    private fun <T> guard(block: () -> T): ApiResult<T> = try {
+        ApiResult.Ok(block())
+    } catch (e: HttpError) {
+        ApiResult.Failure(errorMessage(e.code, e.body), signedOut = e.code == 401)
+    } catch (e: SocketTimeoutException) {
+        ApiResult.Failure("The server took too long to answer. Check your connection and try again.")
+    } catch (e: IOException) {
+        ApiResult.Failure("Can't reach the server. Check your internet connection and try again (${e.javaClass.simpleName}).")
+    } catch (e: Exception) {
+        ApiResult.Failure("Something went wrong (${e.javaClass.simpleName}).")
+    }
+
+    fun signup(context: Context, phone: String, password: String): ApiResult<SignupResult> = guard {
+        val json = post(
+            "/api/signup",
+            JSONObject().put("phone", phone).put("password", password),
+            token = null,
+            readTimeoutMs = 30_000,
+        )
+        TokenStore.save(context, json.getString("accessToken"), json.getString("refreshToken"))
+        SignupResult(json.getString("accountId"), json.getString("recoveryCode"))
+    }
+
+    fun signin(context: Context, phone: String, password: String): ApiResult<Unit> = guard {
+        val json = post(
+            "/api/signin",
+            JSONObject().put("phone", phone).put("password", password),
+            token = null,
+            readTimeoutMs = 30_000,
+        )
+        TokenStore.save(context, json.getString("accessToken"), json.getString("refreshToken"))
+    }
+
+    /** Exchange the refresh token for a new pair. The old refresh token dies. */
+    private fun refresh(context: Context): Boolean {
+        val token = TokenStore.refresh(context) ?: return false
+        return try {
+            val json = post(
+                "/api/refresh",
+                JSONObject().put("refreshToken", token),
+                token = null,
+                readTimeoutMs = 30_000,
+            )
+            TokenStore.save(context, json.getString("accessToken"), json.getString("refreshToken"))
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun chat(context: Context, message: String, conversationId: String?): ApiResult<ChatReply> {
+        val body = JSONObject().put("message", message)
+        if (conversationId != null) body.put("conversationId", conversationId)
+        var token = TokenStore.access(context)
+        if (token.isNullOrBlank()) {
+            return ApiResult.Failure("You are signed out. Sign in again.", signedOut = true)
+        }
+        val first = try {
+            post("/api/chat", body, token)
+        } catch (e: HttpError) {
+            if (e.code == 401 && refresh(context)) {
+                token = TokenStore.access(context)
+                try {
+                    post("/api/chat", body, token)
+                } catch (retry: HttpError) {
+                    return ApiResult.Failure(errorMessage(retry.code, retry.body), signedOut = retry.code == 401)
+                } catch (retry: Exception) {
+                    return ApiResult.Failure("The server did not answer (${retry.javaClass.simpleName}).")
+                }
+            } else {
+                return ApiResult.Failure(errorMessage(e.code, e.body), signedOut = e.code == 401)
+            }
+        } catch (e: SocketTimeoutException) {
+            return ApiResult.Failure("The server took too long to answer. Check your connection and try again.")
+        } catch (e: IOException) {
+            return ApiResult.Failure("Can't reach the server. Check your internet connection and try again (${e.javaClass.simpleName}).")
+        }
+        val answer = first.optString("answer")
+        if (answer.isBlank()) {
+            return ApiResult.Failure("The server answered with an empty reply.")
+        }
+        return ApiResult.Ok(
+            ChatReply(answer, first.optString("conversationId"), first.optInt("latencyMs")),
+        )
+    }
+
+    fun signOutEverywhere(context: Context): ApiResult<Unit> = guard {
+        val token = TokenStore.access(context)
+        if (!token.isNullOrBlank()) {
+            post("/api/signout-all", JSONObject(), token, readTimeoutMs = 30_000)
+        }
+        TokenStore.clear(context)
+    }
+
+    fun deleteAccount(context: Context, password: String): ApiResult<Unit> = guard {
+        val token = TokenStore.access(context)
+        if (token.isNullOrBlank()) throw IOException("not signed in")
+        post("/api/delete-account", JSONObject().put("password", password), token, readTimeoutMs = 30_000)
+        TokenStore.clear(context)
     }
 }

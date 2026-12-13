@@ -165,14 +165,33 @@ class Store:
 
     def tokens_for(self, account_id, session_version):
         secret = self.auth_secret
-        access, access_ttl = auth.issue_token(secret, account_id, session_version, "access")
-        refresh, refresh_ttl = auth.issue_token(secret, account_id, session_version, "refresh")
+        access, access_ttl, _ = auth.issue_token(secret, account_id, session_version, "access")
+        refresh, refresh_ttl, refresh_jti = auth.issue_token(secret, account_id, session_version, "refresh")
+        self._set(self._refresh_key(account_id), refresh_jti)
         return {
             "accessToken": access,
             "refreshToken": refresh,
             "expiresInSeconds": access_ttl,
             "refreshExpiresInSeconds": refresh_ttl,
         }
+
+    def _refresh_key(self, account_id):
+        return "%s:rt:%s" % (PREFIX, account_id)
+
+    def verify_refresh(self, token):
+        """A refresh token is good only while it is the newest one for the account."""
+        payload = auth.verify_token(self.auth_secret, token, "refresh")
+        if not payload:
+            return None, None
+        record = self.account(payload.get("sub"))
+        if not record:
+            return None, None
+        if int(payload.get("sv", -1)) != int(record.get("sessionVersion", 0)):
+            return None, None
+        pinned = self._get(self._refresh_key(payload["sub"]))
+        if pinned and payload.get("jti") != pinned:
+            return None, None
+        return payload["sub"], record
 
     def verify(self, token, kind="access"):
         payload = auth.verify_token(self.auth_secret, token, kind)
@@ -214,17 +233,43 @@ class Store:
         pepper = self._secret("guard", "GUARD_PEPPER")
         return hmac.new(pepper, token.strip().lower().encode(), hashlib.sha256).hexdigest()
 
-    def guard_add(self, tokens):
+    def guard_add(self, tokens, account_id=None):
         hashes = [self._token_hash(t) for t in tokens if t and len(t.strip()) >= 3]
         if not hashes:
             return
         if self._client is not None:
             try:
                 self._client.sadd(self._guard_key(), *hashes)
+                if account_id:
+                    self._client.sadd("%s:guard:%s" % (PREFIX, account_id), *hashes)
             except Exception:
                 pass
         else:
             self._local.setdefault("__guard__", set()).update(hashes)
+
+    def delete_account(self, account_id):
+        """Remove the account row, its phone mapping, its data and its guard hashes."""
+        record = self.account(account_id) or {}
+        phone = record.get("phone")
+        own_guard = "%s:guard:%s" % (PREFIX, account_id)
+        removed_hashes = 0
+        if self._client is not None:
+            try:
+                hashes = list(self._client.smembers(own_guard) or [])
+                if hashes:
+                    self._client.srem(self._guard_key(), *hashes)
+                    removed_hashes = len(hashes)
+                self._client.delete(own_guard)
+            except Exception:
+                pass
+        else:
+            self._local.pop(own_guard, None)
+        self._delete(self._acct_key(account_id))
+        self._delete(self._data_key_name(account_id))
+        self._delete(self._refresh_key(account_id))
+        if phone:
+            self._delete(self._phone_key(phone))
+        return {"deleted": True, "guardHashesRemoved": removed_hashes, "hadData": bool(record)}
 
     def guard_hit(self, answer, allowed_words):
         """True when the answer contains a word another account stated about itself."""

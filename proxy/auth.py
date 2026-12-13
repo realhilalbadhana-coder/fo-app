@@ -100,7 +100,7 @@ def issue_token(secret, account_id, session_version, kind):
         "jti": secrets.token_hex(6),
     }
     body = b64(json.dumps(payload, separators=(",", ":")).encode())
-    return body + "." + _sign(secret, body), ttl
+    return body + "." + _sign(secret, body), ttl, payload["jti"]
 
 
 def verify_token(secret, token, kind):
