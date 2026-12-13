@@ -113,17 +113,62 @@ private fun App() {
             },
         )
         signedIn -> ChatScreen(onSignedOut = { signedIn = false })
-        else -> AuthScreen(
-            onSignedIn = { signedIn = true },
-            onSignedUp = { pendingSignup = it },
-            githubBusy = githubBusy,
-            githubError = githubError,
-            onGithub = {
-                githubError = null
-                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(Api.githubStartUrl()))
-                context.startActivity(intent)
-            },
-        )
+        else -> {
+            var authBusy by remember { mutableStateOf(false) }
+            var authError by remember { mutableStateOf<String?>(null) }
+            var createMode by remember { mutableStateOf(false) }
+            val scope = rememberCoroutineScope()
+
+            if (createMode) {
+                CreateProfileScreen(
+                    busy = authBusy,
+                    error = authError,
+                    onBack = { createMode = false; authError = null },
+                    onSubmit = { email, password ->
+                        authBusy = true
+                        authError = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                Api.signupWithEmail(context, email, password)
+                            }
+                            authBusy = false
+                            when (result) {
+                                is ApiResult.Ok -> pendingSignup = result.value
+                                is ApiResult.Failure -> authError = result.message
+                            }
+                        }
+                    },
+                )
+            } else {
+                SignInScreen(
+                    busy = authBusy || githubBusy,
+                    error = authError ?: githubError,
+                    onCreateProfile = { createMode = true; authError = null },
+                    onForgetPassword = { authError = "Password reset is not set up yet. Use your recovery code, or create a new profile." },
+                    onSubmit = { email, password, _remember ->
+                        authBusy = true
+                        authError = null
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                Api.signinWithEmail(context, email, password)
+                            }
+                            authBusy = false
+                            when (result) {
+                                is ApiResult.Ok -> signedIn = true
+                                is ApiResult.Failure -> authError = result.message
+                            }
+                        }
+                    },
+                    onGitHub = {
+                        authError = null
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Api.githubStartUrl())))
+                    },
+                    onGoogle = {
+                        authError = "Google sign-in is not switched on yet."
+                    },
+                )
+            }
+        }
     }
 }
 
