@@ -598,9 +598,16 @@ class Handler(BaseHTTPRequestHandler):
         return parsed
 
     def _client_ip(self):
+        """The real client, not whatever the caller claims.
+
+        Render appends the address it saw at the end of X-Forwarded-For, so the
+        last entry is the trustworthy one. Reading the first entry let a caller
+        send a made-up value and dodge the per-IP limits.
+        """
         forwarded = self.headers.get("X-Forwarded-For") or ""
-        if forwarded:
-            return forwarded.split(",")[0].strip()
+        parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+        if parts:
+            return parts[-1]
         return self.client_address[0] if self.client_address else "unknown"
 
     def _require_account(self):
