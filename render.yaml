@@ -26,12 +26,3 @@ services:
     plan: free
     ipAllowList: []
     maxmemoryPolicy: allkeys-lru
-
-  - type: cron
-    name: fo-chat-keepalive
-    runtime: python
-    plan: free
-    schedule: "*/10 * * * *"
-    buildCommand: "echo no build step"
-    startCommand: >-
-      python -c "import urllib.request; urllib.request.urlopen('https://fo-chat-proxy.onrender.com/api/health', timeout=60)"
