@@ -10,14 +10,16 @@ import androidx.compose.ui.graphics.Color
  */
 object Light {
     val page = Color(0xFFFBFBFD)
-    val pageWash = Color(0xFFE6EBFB)
+    val pageWash = Color(0xFFDDE5FA)
     val accent = Color(0xFF3B6DF6)
     val accentTint = Color(0xFFE6EDFE)
-    val text = Color(0xFF101114)
-    val textSecondary = Color(0xFF6B6F76)
+    val heading = Color(0xFF1A1D22)
+    val text = Color(0xFF23262C)
+    val textSecondary = Color(0xFF7A7F87)
     val bubble = Color(0xFFEDEDF0)
-    val tile = Color(0xFFF1F2F5)
+    val tile = Color(0xFFF3F5F9)
+    val iconWell = Color(0xFFF1F3F8)
     val white = Color(0xFFFFFFFF)
     val hairline = Color(0xFFE7E8EC)
-    val shadow = Color(0x14000000)
+    val shadow = Color(0x0D101114)
 }
