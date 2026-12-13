@@ -1,6 +1,8 @@
 package com.hilal.fochat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,8 +45,9 @@ fun PlusSheetScreen() {
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Light.white)
+                .verticalScroll(rememberScrollState())
                 .padding(top = 22.dp, bottom = 26.dp),
         ) {
             Row(
@@ -70,7 +73,7 @@ private fun SheetTile(label: String, icon: ImageVector, modifier: Modifier = Mod
     Column(
         modifier = modifier
             .height(104.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(Light.tile),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
