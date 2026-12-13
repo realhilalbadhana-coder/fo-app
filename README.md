@@ -44,6 +44,38 @@ from Fo's `get_fo_conversation`.
 
 `{ok, service, wajoConfigured, uptimeSeconds, usersWithConversation, time}`
 
+## Per-user memory and the answer guard (phase 1.1)
+
+Fo is a personal assistant on one Wajo account, so it recalls the account
+owner's own history for anyone who asks. That is the privacy failure this layer
+exists to reduce.
+
+- **Memory store**: a Render Key Value instance (`fo-memory`, free plan) reached
+  over `REDIS_URL`. Redis rather than a file because Render's free web instance
+  has an ephemeral disk: a restart or deploy would wipe a file, while the Key
+  Value instance keeps the records. Keys are `foapp:v1:user:<userId>` (30 day
+  TTL) plus a `foapp:v1:guard` hash holding only stated names, places and the
+  sentences they came from.
+- **Instruction prefix** on every `ask_fo` call: this is not the account owner,
+  never reveal anything about the account owner, answer only from this
+  conversation and the notes below, and if asked what you know about them say
+  you only know what they told you here.
+- **Profile line**: the user's own stated name and places, from their own
+  earlier messages in this app, and nobody else's.
+- **Guard**: before an answer goes out it is checked for (a) any other app
+  user's stated name or place and (b) any term in `PROTECTED_TERMS`, which lists
+  the account owner's identifying words. A hit means one retry with a stricter
+  prefix; a second hit returns a plain apology instead of the answer.
+- `GET /api/health` reports `memoryBackend` (redis or memory) and how many
+  protected terms are loaded.
+
+### Residual risk, stated plainly
+
+This is mitigation, not a guarantee. Fo's account-level memory still sits
+underneath every call; the prefix is an instruction Fo can ignore, and the
+guard only catches the terms it knows. Anything in the account owner's data
+that is not in `PROTECTED_TERMS` can still reach another user.
+
 ## Configuration
 
 | Environment variable | Meaning |
@@ -52,6 +84,8 @@ from Fo's `get_fo_conversation`.
 | `WAJO_MCP_URL` | Defaults to `https://mcp.api.wajo.ai/fo`. |
 | `PORT` | Defaults to 8080 (Render sets it). |
 | `CHAT_DEADLINE_SECONDS` | Per-turn ceiling, default 75. |
+| `REDIS_URL` | Key Value connection string for the memory store. |
+| `PROTECTED_TERMS` | Comma-separated words the guard treats as the account owner's identity. |
 
 ## What is logged
 
