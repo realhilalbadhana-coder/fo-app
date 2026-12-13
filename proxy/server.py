@@ -701,6 +701,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._google_callback(started)
             if path == "/api/auth/google/done":
                 self._google_done(started)
+            if path == "/api/auth/google/exchange":
+                self._google_exchange(started)
             if path == "/api/auth/github/start":
                 self._github_start(started)
                 return
@@ -1297,6 +1299,20 @@ class Handler(BaseHTTPRequestHandler):
         payload.update(STORE.tokens_for(account_id, record["sessionVersion"]))
         self._send(200, payload)
         self._log("POST", "/api/auth/github/exchange", 200, started)
+
+    def _google_exchange(self, started):
+        body = self._read_json()
+        handoff = STORE.take_handoff(str(body.get("code") or ""))
+        if not handoff:
+            raise UpstreamError(401, "bad_handoff", "That sign-in handoff is unknown or expired. Sign in again.")
+        account_id = handoff.get("a")
+        record = STORE.account(account_id) if account_id else None
+        if not record:
+            raise UpstreamError(401, "unknown_account", "That account no longer exists.")
+        payload = {"accountId": account_id, "linked": bool(handoff.get("l"))}
+        payload.update(STORE.tokens_for(account_id, record["sessionVersion"]))
+        self._send(200, payload)
+        self._log("POST", "/api/auth/google/exchange", 200, started)
 
     def _delete_account(self, account_id, record, started):
         body = getattr(self, "_pending_body", None) or {}
