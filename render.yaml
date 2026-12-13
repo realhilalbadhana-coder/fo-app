@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: fo-chat-proxy
+    runtime: python
+    plan: free
+    rootDir: proxy
+    buildCommand: "echo no build step: standard library only"
+    startCommand: "python server.py"
+    healthCheckPath: /api/health
+    envVars:
+      - key: WAJO_API_KEY
+        sync: false
+      - key: WAJO_MCP_URL
+        value: https://mcp.api.wajo.ai/fo
+      - key: PYTHON_VERSION
+        value: 3.12.7
