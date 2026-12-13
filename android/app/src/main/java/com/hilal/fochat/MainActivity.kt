@@ -86,6 +86,7 @@ class MainActivity : ComponentActivity() {
 private fun App() {
     val context = LocalContext.current
     var signedIn by remember { mutableStateOf(TokenStore.signedIn(context)) }
+    var showChat by remember { mutableStateOf(false) }
     var pendingSignup by remember { mutableStateOf<SignupResult?>(null) }
     var githubBusy by remember { mutableStateOf(false) }
     var githubError by remember { mutableStateOf<String?>(null) }
@@ -112,7 +113,8 @@ private fun App() {
                 signedIn = true
             },
         )
-        signedIn -> ChatScreen(onSignedOut = { signedIn = false })
+        signedIn && !showChat -> HomeScreen(onStart = { showChat = true })
+        signedIn -> ChatScreen(onSignedOut = { signedIn = false; showChat = false })
         else -> {
             var authBusy by remember { mutableStateOf(false) }
             var authError by remember { mutableStateOf<String?>(null) }
