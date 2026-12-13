@@ -621,6 +621,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/auth/github/callback":
                 self._github_callback(started)
                 return
+            if path == "/api/auth/github/done":
+                self._github_done(started)
+                return
             if path in ("/api/history", "/api/me"):
                 account_id, record = self._require_account()
                 if not account_id:
@@ -984,12 +987,8 @@ class Handler(BaseHTTPRequestHandler):
                 account_id, linked = record["accountId"], False
 
         handoff = STORE.put_handoff(account_id, linked)
-        location = "dax://auth?code=" + urllib.parse.quote(handoff)
-        body = (
-            "<!doctype html><meta charset=utf-8><title>DAX</title>"
-            "<p>Signed in with GitHub. Return to the app.</p>"
-            "<p>Handoff code: <code>%s</code></p>" % handoff
-        ).encode()
+        location = "/api/auth/github/done?code=" + urllib.parse.quote(handoff)
+        body = b""
         self.send_response(302)
         self.send_header("Location", location)
         self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -998,6 +997,37 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
         self._log("GET", "/api/auth/github/callback", 302, started)
+
+    def _github_done(self, started):
+        """Fallback page: hands the app the sign-in code and offers the dax:// link."""
+        query = (self.path or "").split("?", 1)[1] if "?" in (self.path or "") else ""
+        code = ""
+        for pair in query.split("&"):
+            key, _, value = pair.partition("=")
+            if urllib.parse.unquote_plus(key) == "code":
+                code = urllib.parse.unquote_plus(value)
+        if not code:
+            raise UpstreamError(400, "missing_code", "No sign-in code on that link. Start again.")
+        safe = "".join(ch for ch in code if ch.isalnum())
+        body = (
+            "<!doctype html><meta charset=utf-8><title>DAX sign-in</title>"
+            "<style>body{font-family:system-ui,sans-serif;background:#f4f1ea;color:#2b2723;"
+            "margin:0;padding:48px 24px;text-align:center}h1{font-size:20px;font-weight:600}"
+            "p{font-size:15px;line-height:1.5}a.button{display:inline-block;margin-top:24px;padding:14px 22px;"
+            "border-radius:14px;background:#2b2723;color:#f4f1ea;text-decoration:none;font-size:15px}"
+            "code{display:block;margin-top:28px;font-size:13px;color:#6b6259;word-break:break-all}</style>"
+            "<h1>Signed in with GitHub</h1>"
+            "<p>Open DAX to finish signing in. The code below is good for two minutes.</p>"
+            '<a class="button" href="dax://auth?code=%s">Open DAX</a>'
+            "<code>%s</code>" % (safe, safe)
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+        self._log("GET", "/api/auth/github/done", 200, started)
 
     def _github_selftest(self, started):
         """Prove the id/secret pair Render holds is the one GitHub currently accepts.
