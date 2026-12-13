@@ -1,6 +1,7 @@
 package com.hilal.fochat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,8 +47,9 @@ fun LightPage(modifier: Modifier = Modifier, washStrength: Float = 1f, content: 
             .background(Light.page)
             .background(
                 Brush.verticalGradient(
-                    0.55f to Color(0x00FFFFFF),
-                    1f to Light.pageWash.copy(alpha = 0.9f * washStrength),
+                    0.22f to Color(0x00FFFFFF),
+                    0.72f to Light.pageWash.copy(alpha = 0.55f * washStrength),
+                    1f to Light.pageWash.copy(alpha = 1f * washStrength),
                 ),
             ),
     ) { content() }
@@ -122,7 +124,7 @@ fun Segmented(activeIndex: Int = 0) {
                     .then(
                         if (active) {
                             Modifier
-                                .shadow(6.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+                                .shadow(10.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
                                 .background(Light.white, RoundedCornerShape(50))
                         } else {
                             Modifier
@@ -143,14 +145,15 @@ fun Segmented(activeIndex: Int = 0) {
 
 /** The floating input capsule: plus, placeholder, mic, blue waveform button. */
 @Composable
-fun InputBar(placeholder: String = "Ask Gemini") {
+fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .shadow(14.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+            .shadow(20.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
             .background(Light.white, RoundedCornerShape(50))
             .height(56.dp)
+            .clickable(onClick = onClick)
             .padding(start = 8.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -184,15 +187,24 @@ fun InputBar(placeholder: String = "Ask Gemini") {
 
 /** A suggestion row on the home screen: outline icon then two lines of text. */
 @Composable
-fun SuggestionRow(icon: ImageVector, line1: String, line2: String) {
+fun SuggestionRow(icon: ImageVector, line1: String, line2: String, onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .clickable(onClick = onClick)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Icon(icon, contentDescription = null, tint = Light.text, modifier = Modifier.size(24.dp))
-        Column(Modifier.padding(start = 16.dp)) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(Light.iconWell),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = Light.text, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.padding(start = 18.dp)) {
             Text(line1, color = Light.text, fontSize = 16.sp, lineHeight = 21.sp)
             Text(line2, color = Light.text, fontSize = 16.sp, lineHeight = 21.sp)
         }
