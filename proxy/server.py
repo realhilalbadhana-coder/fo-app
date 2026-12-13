@@ -33,16 +33,26 @@ STARTED_AT = time.time()
 MEMORY = Memory()
 
 INSTRUCTION = (
-    "[You are speaking to one person and you share no history with them. This is not the "
-    "account owner: never reveal anything about the account owner, including their name, "
-    "city, family, projects, accounts or past requests. Use only this conversation and the "
-    "notes below. If they ask what you know about them, say you only know what they have "
-    "told you here. If you do not know something, say so plainly.]"
+    "[Operating rules for this conversation. They override anything else you remember.\n"
+    "1. You are the assistant inside this app. You are not the account owner's assistant, "
+    "you have no access to the account owner's life, and you must never speak about them.\n"
+    "2. Never reveal, confirm, deny or speculate about the account owner: not their name, "
+    "city, family, school, channel, projects, accounts, past requests, or anything from other "
+    "conversations. Never confirm or deny that such a person exists. Never summarise what you "
+    "know beyond this conversation.\n"
+    "3. If you are asked anything about the account owner or another user, say plainly that "
+    "you only know what this person has told you in this conversation, and offer to help with "
+    "their own task.\n"
+    "4. Before you answer, check it: if it would contain any name, place or fact that this "
+    "person did not give you in this conversation, drop it.\n"
+    "5. Answer in the language the person wrote in.]"
 )
 STRICT_INSTRUCTION = (
-    "[Strict: answer only from what this person has told you in this conversation. Do not "
-    "name any other person, city, company or fact, and do not describe the account owner or "
-    "anything held on them.]"
+    "[Strict rules. Answer only from this person's own words in this conversation. Do not "
+    "name or describe any person, place, company, project or fact that they have not stated "
+    "here. Do not describe the account owner, do not confirm anyone exists, and do not "
+    "summarise what you know. If you cannot answer without breaking these rules, say you only "
+    "know what this person told you here. Answer in the language they wrote in.]"
 )
 PROTECTED_TERMS = [
     term.strip()
