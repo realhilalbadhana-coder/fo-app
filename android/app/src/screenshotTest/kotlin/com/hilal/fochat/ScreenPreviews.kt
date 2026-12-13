@@ -3,22 +3,140 @@ package com.hilal.fochat
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 
-@Preview(name = "sign-in", widthDp = 360, heightDp = 780, showBackground = true)
+@Preview(name = "signin-393", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
-fun SignInPreview() {
-    SignInScreen(
-        busy = false,
-        error = null,
-        onCreateProfile = {},
-        onForgetPassword = {},
-        onSubmit = { _, _, _ -> },
-        onGitHub = {},
-        onGoogle = {},
-    )
+fun SignIn393() {
+    SignInScreen(false, null, {}, {}, { _, _, _ -> }, {}, {})
 }
 
-@Preview(name = "create-profile", widthDp = 360, heightDp = 780, showBackground = true)
+@Preview(name = "signin-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
+@Composable
+fun SignInLargeFont() {
+    SignInScreen(false, "That login and password do not match.", {}, {}, { _, _, _ -> }, {}, {})
+}
+
+@Preview(name = "create-profile", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun CreateProfilePreview() {
     CreateProfileScreen(busy = false, error = null, onBack = {}, onSubmit = { _, _ -> })
+}
+
+@Preview(name = "home-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Home320() {
+    HomeScreen()
+}
+
+@Preview(name = "home-360", widthDp = 360, heightDp = 740, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Home360() {
+    HomeScreen()
+}
+
+@Preview(name = "home-393", widthDp = 393, heightDp = 852, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Home393() {
+    HomeScreen()
+}
+
+@Preview(name = "home-430", widthDp = 430, heightDp = 932, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Home430() {
+    HomeScreen()
+}
+
+@Preview(name = "home-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
+@Composable
+fun HomeLargeFont() {
+    HomeScreen()
+}
+
+@Preview(name = "thread-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Thread320() {
+    ChatThreadScreen()
+}
+
+@Preview(name = "thread-360", widthDp = 360, heightDp = 740, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Thread360() {
+    ChatThreadScreen()
+}
+
+@Preview(name = "thread-393", widthDp = 393, heightDp = 852, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Thread393() {
+    ChatThreadScreen()
+}
+
+@Preview(name = "thread-430", widthDp = 430, heightDp = 932, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Thread430() {
+    ChatThreadScreen()
+}
+
+@Preview(name = "thread-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
+@Composable
+fun ThreadLargeFont() {
+    ChatThreadScreen()
+}
+
+@Preview(name = "plus-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Plus320() {
+    PlusSheetScreen()
+}
+
+@Preview(name = "plus-360", widthDp = 360, heightDp = 740, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Plus360() {
+    PlusSheetScreen()
+}
+
+@Preview(name = "plus-393", widthDp = 393, heightDp = 852, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Plus393() {
+    PlusSheetScreen()
+}
+
+@Preview(name = "plus-430", widthDp = 430, heightDp = 932, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Plus430() {
+    PlusSheetScreen()
+}
+
+@Preview(name = "plus-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
+@Composable
+fun PlusLargeFont() {
+    PlusSheetScreen()
+}
+
+@Preview(name = "drawer-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Drawer320() {
+    DrawerScreen()
+}
+
+@Preview(name = "drawer-360", widthDp = 360, heightDp = 740, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Drawer360() {
+    DrawerScreen()
+}
+
+@Preview(name = "drawer-393", widthDp = 393, heightDp = 852, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Drawer393() {
+    DrawerScreen()
+}
+
+@Preview(name = "drawer-430", widthDp = 430, heightDp = 932, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Drawer430() {
+    DrawerScreen()
+}
+
+@Preview(name = "drawer-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
+@Composable
+fun DrawerLargeFont() {
+    DrawerScreen()
 }
