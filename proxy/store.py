@@ -191,6 +191,45 @@ class Store:
         self._set(self._github_key(github_id), account_id, ttl=TTL_SECONDS * 12)
         return record
 
+    def _google_key(self, google_id):
+        return "%s:goog:%s" % (PREFIX, str(google_id))
+
+    def account_by_google(self, google_id):
+        account_id = self._get(self._google_key(google_id))
+        if not account_id:
+            return None, None
+        record = self.account(account_id)
+        if not record:
+            return None, None
+        return account_id, record
+
+    def link_google(self, account_id, google_id, google_email):
+        record = self.account(account_id)
+        if not record:
+            return None
+        record["googleId"] = str(google_id)
+        record["googleEmail"] = google_email
+        self.save_account(account_id, record)
+        self._set(self._google_key(google_id), account_id, ttl=TTL_SECONDS * 12)
+        return record
+
+    def create_google_account(self, google_id, google_email):
+        account_id = "acct_" + secrets.token_hex(12)
+        record = {
+            "accountId": account_id,
+            "phone": None,
+            "googleId": str(google_id),
+            "googleEmail": google_email,
+            "createdAt": _now(),
+            "sessionVersion": 1,
+            "failedLogins": 0,
+            "lockedUntil": 0,
+            "canary": {"checks": 0, "failures": 0, "lastResult": "pending", "lastRunAt": ""},
+        }
+        self.save_account(account_id, record)
+        self._set(self._google_key(google_id), account_id, ttl=TTL_SECONDS * 12)
+        return record
+
     def put_handoff(self, account_id, linked):
         code = secrets.token_hex(18)
         self._set("%s:handoff:%s" % (PREFIX, code), json.dumps({"a": account_id, "l": bool(linked)}), ttl=120)
