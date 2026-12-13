@@ -637,6 +637,7 @@ class Handler(BaseHTTPRequestHandler):
                         "memoryBackend": STORE.backend,
                         "protectedTerms": len(PROTECTED_TERMS),
                         "githubOAuth": GITHUB_OAUTH_READY,
+                        "clientIpMode": "xff-last",
                         "uptimeSeconds": int(time.time() - STARTED_AT),
                         "counters": counters_snapshot(),
                         "time": datetime.now(timezone.utc).isoformat(),
