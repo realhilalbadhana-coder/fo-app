@@ -241,11 +241,25 @@ def _tool_payload(result):
     raise UpstreamError(502, "wajo_bad_response", "Wajo sent a tool result this server could not read.")
 
 
+SUSPICIOUSLY_FAST_SECONDS = 1.5
+
+
 def ask_fo(message, conversation_id):
+    """One turn, then confirm it actually landed in the conversation.
+
+    Wajo sometimes answers a fresh turn in a few hundred milliseconds with the
+    previous reply. The confirmation costs one get_fo_conversation round trip
+    (about 250 ms on an 8-20 s turn) and it is the only thing that catches a
+    silently lost message, so it stays unconditional.
+    """
     for attempt in (1, 2):
+        started = time.monotonic()
         answer, conversation_id, status = _ask_once(message, conversation_id)
-        if _turn_recorded(conversation_id, message, answer):
+        fast = (time.monotonic() - started) < SUSPICIOUSLY_FAST_SECONDS
+        if not fast and _turn_recorded(conversation_id, message, answer):
             return answer, conversation_id, status
+        if fast:
+            print("stale-reply guard: reply came back in under a second, asking again", flush=True)
         time.sleep(1.0)
     raise UpstreamError(
         502,
@@ -271,7 +285,10 @@ def _turn_recorded(conversation_id, message, answer):
         return False
     if not _same_text(turns[last_user].get("text"), message):
         return False
-    return any(turn.get("role") == "assistant" for turn in turns[last_user + 1:])
+    answers = [t for t in turns[last_user + 1:] if t.get("role") == "assistant"]
+    if not answers:
+        return False
+    return _same_text(answers[-1].get("text"), answer)
 
 
 def _same_text(stored, sent):
