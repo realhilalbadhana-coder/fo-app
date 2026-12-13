@@ -91,6 +91,23 @@ object Api {
         TokenStore.save(context, json.getString("accessToken"), json.getString("refreshToken"))
     }
 
+    /** Where the GitHub button sends the browser. The proxy redirects on to GitHub. */
+    fun githubStartUrl(): String = "$baseUrl/api/auth/github/start"
+
+    /**
+     * Finish a GitHub sign-in. The proxy handed the app a one-time code through
+     * dax://auth?code=...; this trades it for a session. The code dies on use.
+     */
+    fun githubExchange(context: Context, code: String): ApiResult<Unit> = guard {
+        val json = post(
+            "/api/auth/github/exchange",
+            JSONObject().put("code", code),
+            token = null,
+            readTimeoutMs = 30_000,
+        )
+        TokenStore.save(context, json.getString("accessToken"), json.getString("refreshToken"))
+    }
+
     /** Exchange the refresh token for a new pair. The old refresh token dies. */
     private fun refresh(context: Context): Boolean {
         val token = TokenStore.refresh(context) ?: return false
