@@ -51,7 +51,7 @@ fun ChatThreadScreen() {
                         lineHeight = 23.sp,
                         modifier = Modifier
                             .widthIn(max = 290.dp)
-                            .background(Light.bubble, RoundedCornerShape(20.dp))
+                            .background(Light.bubble, RoundedCornerShape(22.dp))
                             .padding(16.dp),
                     )
                 }
@@ -73,7 +73,7 @@ fun ChatThreadScreen() {
                     IconButtonTint(Icons.Outlined.VolumeUp, "Read aloud", Light.textSecondary, 20)
                 }
                 Text(
-                    text = "Gemini is AI and can make mistakes.",
+                    text = "Asterion is AI and can make mistakes.",
                     color = Light.textSecondary,
                     fontSize = 12.sp,
                 )
