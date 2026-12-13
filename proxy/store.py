@@ -134,6 +134,63 @@ class Store:
         if record.get("phone"):
             self._set(self._phone_key(record["phone"]), account_id, ttl=None if False else TTL_SECONDS * 12)
 
+    def _github_key(self, github_id):
+        return "%s:gh:%s" % (PREFIX, str(github_id))
+
+    def account_by_github(self, github_id):
+        account_id = self._get(self._github_key(github_id))
+        if not account_id:
+            return None, None
+        record = self.account(account_id)
+        if not record:
+            return None, None
+        return account_id, record
+
+    def link_github(self, account_id, github_id, github_login):
+        record = self.account(account_id)
+        if not record:
+            return None
+        record["githubId"] = str(github_id)
+        record["githubLogin"] = github_login
+        self.save_account(account_id, record)
+        self._set(self._github_key(github_id), account_id, ttl=TTL_SECONDS * 12)
+        return record
+
+    def create_github_account(self, github_id, github_login):
+        account_id = "acct_" + secrets.token_hex(12)
+        record = {
+            "accountId": account_id,
+            "phone": None,
+            "githubId": str(github_id),
+            "githubLogin": github_login,
+            "createdAt": _now(),
+            "sessionVersion": 1,
+            "failedLogins": 0,
+            "lockedUntil": 0,
+            "canary": {"checks": 0, "failures": 0, "lastResult": "pending", "lastRunAt": ""},
+        }
+        self.save_account(account_id, record)
+        self._set(self._github_key(github_id), account_id, ttl=TTL_SECONDS * 12)
+        return record
+
+    def put_handoff(self, account_id, linked):
+        code = secrets.token_hex(18)
+        self._set("%s:handoff:%s" % (PREFIX, code), json.dumps({"a": account_id, "l": bool(linked)}), ttl=120)
+        return code
+
+    def take_handoff(self, code):
+        if not isinstance(code, str) or len(code) < 16:
+            return None
+        key = "%s:handoff:%s" % (PREFIX, code)
+        raw = self._get(key)
+        if not raw:
+            return None
+        self._delete(key)
+        try:
+            return json.loads(raw)
+        except ValueError:
+            return None
+
     def create_account(self, phone, password, recovery_code):
         account_id = "acct_" + secrets.token_hex(12)
         salt, digest = auth.hash_password(password)
