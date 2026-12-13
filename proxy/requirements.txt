@@ -1,2 +1,2 @@
-# One dependency: the Redis client for the per-user memory store.
 redis>=5.0,<6
+cryptography>=42

@@ -1,0 +1,293 @@
+"""Accounts, per-account encrypted data, the hashed guard index and rate limits.
+
+Everything that belongs to a person lives under their account id:
+
+  foapp:v2:acct:<id>      account row (phone, password hash, session version,
+                          recovery hash, canary result, lock state)
+  foapp:v2:phone:<phone>  phone -> account id
+  foapp:v2:data:<id>      AES-GCM blob: conversation id, turns, stated facts
+  foapp:v2:guard          SET of HMAC hashes of every stated fact, so one
+                          account's words can be recognised in another account's
+                          answer without ever reading their plaintext
+
+The data key is derived per account: HKDF(server secret, info="acct:<id>").
+The guard index holds only irreversible HMACs, never plaintext.
+
+The server secret comes from AUTH_SECRET / MEMORY_SECRET when they are set. If
+they are not, the process generates one and keeps it in Redis, which is weaker
+(a copy of Redis then holds both the secret and the ciphertext) and is reported
+as such in the README.
+"""
+
+import base64
+import hashlib
+import hmac
+import json
+import os
+import secrets
+import time
+
+import redis
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+import auth
+
+PREFIX = os.environ.get("MEMORY_KEY_PREFIX", "foapp:v2")
+TTL_SECONDS = 60 * 60 * 24 * 30
+REDIS_URL = os.environ.get("REDIS_URL", "").strip()
+
+CHAT_PER_MINUTE_ACCOUNT = int(os.environ.get("CHAT_PER_MINUTE_ACCOUNT", "30"))
+CHAT_PER_MINUTE_IP = int(os.environ.get("CHAT_PER_MINUTE_IP", "60"))
+SIGNUP_PER_DAY_IP = int(os.environ.get("SIGNUP_PER_DAY_IP", "5"))
+
+
+class Store:
+    def __init__(self):
+        self._client = None
+        self._local = {}
+        if REDIS_URL:
+            try:
+                self._client = redis.from_url(
+                    REDIS_URL,
+                    decode_responses=True,
+                    socket_timeout=4,
+                    socket_connect_timeout=4,
+                )
+                self._client.ping()
+            except Exception:
+                self._client = None
+        self.backend = "redis" if self._client is not None else "memory"
+
+    # ---------------------------------------------------------------- secrets
+    def _secret(self, name, env_name):
+        value = os.environ.get(env_name, "").strip()
+        if value:
+            return value.encode()
+        if self._client is not None:
+            key = "%s:secret:%s" % (PREFIX, name)
+            existing = self._client.get(key)
+            if existing:
+                return existing.encode()
+            generated = secrets.token_hex(32)
+            self._client.setnx(key, generated)
+            return (self._client.get(key) or generated).encode()
+        if name not in self._local:
+            self._local[name] = secrets.token_hex(32)
+        return self._local[name].encode()
+
+    @property
+    def auth_secret(self):
+        return self._secret("auth", "AUTH_SECRET").decode()
+
+    def _data_key(self, account_id):
+        return HKDF(
+            algorithm=hashes.SHA256(),
+            length=32,
+            salt=b"fo-app-v2",
+            info=("acct:" + account_id).encode(),
+        ).derive(self._secret("memory", "MEMORY_SECRET"))
+
+    # ----------------------------------------------------------------- redis
+    def _get(self, key):
+        if self._client is not None:
+            return self._client.get(key)
+        return self._local.get(key)
+
+    def _set(self, key, value, ttl=TTL_SECONDS):
+        if self._client is not None:
+            self._client.set(key, value, ex=ttl)
+        else:
+            self._local[key] = value
+
+    def _delete(self, key):
+        if self._client is not None:
+            self._client.delete(key)
+        else:
+            self._local.pop(key, None)
+
+    # -------------------------------------------------------------- accounts
+    def _acct_key(self, account_id):
+        return "%s:acct:%s" % (PREFIX, account_id)
+
+    def _phone_key(self, phone):
+        return "%s:phone:%s" % (PREFIX, phone)
+
+    def account_by_phone(self, phone):
+        account_id = self._get(self._phone_key(phone))
+        if not account_id:
+            return None, None
+        return account_id, self.account(account_id)
+
+    def account(self, account_id):
+        raw = self._get(self._acct_key(account_id))
+        if not raw:
+            return None
+        try:
+            return json.loads(raw)
+        except ValueError:
+            return None
+
+    def save_account(self, account_id, record):
+        self._set(self._acct_key(account_id), json.dumps(record))
+        if record.get("phone"):
+            self._set(self._phone_key(record["phone"]), account_id, ttl=None if False else TTL_SECONDS * 12)
+
+    def create_account(self, phone, password, recovery_code):
+        account_id = "acct_" + secrets.token_hex(12)
+        salt, digest = auth.hash_password(password)
+        rsalt, rdigest = auth.hash_recovery(recovery_code)
+        record = {
+            "accountId": account_id,
+            "phone": phone,
+            "passwordSalt": salt,
+            "passwordHash": digest,
+            "recoverySalt": rsalt,
+            "recoveryHash": rdigest,
+            "createdAt": _now(),
+            "sessionVersion": 1,
+            "failedLogins": 0,
+            "lockedUntil": 0,
+            "canary": {"checks": 0, "failures": 0, "lastResult": "pending", "lastRunAt": ""},
+        }
+        self.save_account(account_id, record)
+        return record
+
+    # -------------------------------------------------------------- sessions
+    def bump_session(self, account_id):
+        record = self.account(account_id)
+        if not record:
+            return None
+        record["sessionVersion"] = int(record.get("sessionVersion", 1)) + 1
+        self.save_account(account_id, record)
+        return record["sessionVersion"]
+
+    def tokens_for(self, account_id, session_version):
+        secret = self.auth_secret
+        access, access_ttl = auth.issue_token(secret, account_id, session_version, "access")
+        refresh, refresh_ttl = auth.issue_token(secret, account_id, session_version, "refresh")
+        return {
+            "accessToken": access,
+            "refreshToken": refresh,
+            "expiresInSeconds": access_ttl,
+            "refreshExpiresInSeconds": refresh_ttl,
+        }
+
+    def verify(self, token, kind="access"):
+        payload = auth.verify_token(self.auth_secret, token, kind)
+        if not payload:
+            return None, None
+        record = self.account(payload.get("sub"))
+        if not record:
+            return None, None
+        if int(payload.get("sv", -1)) != int(record.get("sessionVersion", 0)):
+            return None, None
+        return payload["sub"], record
+
+    # ------------------------------------------------------------ encrypted data
+    def _data_key_name(self, account_id):
+        return "%s:data:%s" % (PREFIX, account_id)
+
+    def data(self, account_id):
+        raw = self._get(self._data_key_name(account_id))
+        if not raw:
+            return {}
+        try:
+            blob = base64.b64decode(raw)
+            plaintext = AESGCM(self._data_key(account_id)).decrypt(blob[:12], blob[12:], account_id.encode())
+            return json.loads(plaintext)
+        except Exception:
+            return {}
+
+    def save_data(self, account_id, record):
+        plaintext = json.dumps(record).encode()
+        nonce = os.urandom(12)
+        blob = nonce + AESGCM(self._data_key(account_id)).encrypt(nonce, plaintext, account_id.encode())
+        self._set(self._data_key_name(account_id), base64.b64encode(blob).decode())
+
+    # ------------------------------------------------------------- guard index
+    def _guard_key(self):
+        return "%s:guard" % PREFIX
+
+    def _token_hash(self, token):
+        pepper = self._secret("guard", "GUARD_PEPPER")
+        return hmac.new(pepper, token.strip().lower().encode(), hashlib.sha256).hexdigest()
+
+    def guard_add(self, tokens):
+        hashes = [self._token_hash(t) for t in tokens if t and len(t.strip()) >= 3]
+        if not hashes:
+            return
+        if self._client is not None:
+            try:
+                self._client.sadd(self._guard_key(), *hashes)
+            except Exception:
+                pass
+        else:
+            self._local.setdefault("__guard__", set()).update(hashes)
+
+    def guard_hit(self, answer, allowed_words):
+        """True when the answer contains a word another account stated about itself."""
+        allowed = {w.lower() for w in allowed_words}
+        candidates = []
+        for word in _words(answer):
+            if word.lower() in allowed:
+                continue
+            candidates.append(self._token_hash(word))
+        if not candidates:
+            return False
+        if self._client is not None:
+            try:
+                pipe = self._client.pipeline(transaction=False)
+                for hashed in candidates:
+                    pipe.sismember(self._guard_key(), hashed)
+                return any(pipe.execute())
+            except Exception:
+                return False
+        known = self._local.get("__guard__", set())
+        return any(hashed in known for hashed in candidates)
+
+    # ------------------------------------------------------------- rate limits
+    def count(self, scope, ttl_seconds):
+        key = "%s:rl:%s" % (PREFIX, scope)
+        if self._client is not None:
+            try:
+                pipe = self._client.pipeline(transaction=True)
+                pipe.incr(key)
+                pipe.expire(key, ttl_seconds, nx=True)
+                value, _ = pipe.execute()
+                return int(value)
+            except Exception:
+                return 0
+        bucket = self._local.setdefault("__rl__", {})
+        entry = bucket.get(key)
+        now = time.time()
+        if not entry or entry[1] < now:
+            entry = [0, now + ttl_seconds]
+        entry[0] += 1
+        bucket[key] = entry
+        return entry[0]
+
+    # ---------------------------------------------------------------- canary
+    def account_ids(self, limit=50):
+        if self._client is None:
+            return []
+        found = []
+        try:
+            for key in self._client.scan_iter(match="%s:acct:*" % PREFIX, count=100):
+                found.append(key.rsplit(":", 1)[-1])
+                if len(found) >= limit:
+                    break
+        except Exception:
+            return []
+        return found
+
+
+def _words(text):
+    import re
+
+    return [w for w in re.findall(r"[A-Za-z][A-Za-z'’-]{2,}", text or "")]
+
+
+def _now():
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
