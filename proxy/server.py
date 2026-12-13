@@ -115,6 +115,14 @@ GITHUB_CALLBACK_URL = os.environ.get(
 GITHUB_OAUTH_READY = bool(GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET)
 GITHUB_STATE_TTL = 600
 
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
+GOOGLE_CALLBACK_URL = os.environ.get(
+    "GOOGLE_CALLBACK_URL",
+    "https://fo-chat-proxy.onrender.com/api/auth/google/callback",
+).strip()
+GOOGLE_OAUTH_READY = bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
+
 PROTECTED_TERMS = [
     term.strip()
     for term in os.environ.get("PROTECTED_TERMS", "").split(",")
@@ -536,6 +544,47 @@ def github_exchange_code(code):
     return str(user["id"]), str(user.get("login") or "")
 
 
+def google_exchange_code(code):
+    """Trade the Google OAuth code for a Google identity. Raises UpstreamError."""
+    body = urllib.parse.urlencode(
+        {
+            "client_id": GOOGLE_CLIENT_ID,
+            "client_secret": GOOGLE_CLIENT_SECRET,
+            "code": code,
+            "grant_type": "authorization_code",
+            "redirect_uri": GOOGLE_CALLBACK_URL,
+        }
+    ).encode()
+    request = urllib.request.Request(
+        "https://oauth2.googleapis.com/token",
+        data=body,
+        method="POST",
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8", "replace"))
+    except Exception:
+        raise UpstreamError(502, "google_unreachable", "Google did not answer the sign-in exchange.")
+    token = payload.get("access_token")
+    if not token:
+        raise UpstreamError(401, "google_code_rejected", "Google rejected that sign-in code. Try again.")
+    request = urllib.request.Request(
+        "https://openidconnect.googleapis.com/v1/userinfo",
+        headers={"Authorization": "Bearer " + token},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            user = json.loads(response.read().decode("utf-8", "replace"))
+    except Exception:
+        raise UpstreamError(502, "google_unreachable", "Google did not return the account behind that sign-in.")
+    subject = user.get("sub")
+    if not subject:
+        raise UpstreamError(502, "google_bad_identity", "Google returned no account id.")
+    return str(subject), str(user.get("email") or "")
+
+
+
 # ------------------------------------------------------------------- HTTP layer
 class Handler(BaseHTTPRequestHandler):
     server_version = "fo-chat-proxy"
@@ -637,7 +686,7 @@ class Handler(BaseHTTPRequestHandler):
                         "memoryBackend": STORE.backend,
                         "protectedTerms": len(PROTECTED_TERMS),
                         "githubOAuth": GITHUB_OAUTH_READY,
-                        "googleOAuth": bool(os.environ.get("GOOGLE_CLIENT_ID")) and bool(os.environ.get("GOOGLE_CLIENT_SECRET")),
+                        "googleOAuth": GOOGLE_OAUTH_READY,
                         "clientIpMode": "xff-last",
                         "uptimeSeconds": int(time.time() - STARTED_AT),
                         "counters": counters_snapshot(),
@@ -646,6 +695,12 @@ class Handler(BaseHTTPRequestHandler):
                 )
                 self._log("GET", path, 200, started)
                 return
+            if path == "/api/auth/google/start":
+                self._google_start(started)
+            if path == "/api/auth/google/callback":
+                self._google_callback(started)
+            if path == "/api/auth/google/done":
+                self._google_done(started)
             if path == "/api/auth/github/start":
                 self._github_start(started)
                 return
@@ -970,6 +1025,113 @@ class Handler(BaseHTTPRequestHandler):
             },
         )
         self._log("POST", "/api/chat", 200, started)
+
+    def _google_start(self, started):
+        if not GOOGLE_OAUTH_READY:
+            raise UpstreamError(503, "google_disabled", "Google sign-in is not enabled on this server yet.")
+        link_account_id = ""
+        token = auth.bearer_token(self.headers)
+        if token:
+            account_id, _record = STORE.verify(token, "access")
+            if not account_id:
+                raise UpstreamError(401, "invalid_token", "That session is not valid any more. Sign in again.")
+            link_account_id = account_id
+        query = "?" + urllib.parse.urlencode(
+            {
+                "client_id": GOOGLE_CLIENT_ID,
+                "redirect_uri": GOOGLE_CALLBACK_URL,
+                "response_type": "code",
+                "scope": "openid email profile",
+                "state": github_state(link_account_id),
+                "access_type": "online",
+                "prompt": "select_account",
+            }
+        )
+        location = "https://accounts.google.com/o/oauth2/v2/auth" + query
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self._log("GET", "/api/auth/google/start", 302, started)
+
+    def _google_callback(self, started):
+        if not GOOGLE_OAUTH_READY:
+            raise UpstreamError(503, "google_disabled", "Google sign-in is not enabled on this server yet.")
+        query = (self.path or "").split("?", 1)[1] if "?" in (self.path or "") else ""
+        params = {}
+        for pair in query.split("&"):
+            if not pair:
+                continue
+            key, _, value = pair.partition("=")
+            params[urllib.parse.unquote_plus(key)] = urllib.parse.unquote_plus(value)
+
+        state = read_github_state(params.get("state") or "")
+        if not state:
+            raise UpstreamError(400, "bad_state", "That sign-in link has expired or was tampered with. Start again.")
+        code = params.get("code") or ""
+        if not code:
+            raise UpstreamError(400, "missing_code", "Google sent no sign-in code. Start again.")
+
+        google_id, google_email = google_exchange_code(code)
+        link_account_id = state.get("link") or ""
+
+        if link_account_id:
+            record = STORE.account(link_account_id)
+            if not record:
+                raise UpstreamError(401, "unknown_account", "That account no longer exists.")
+            existing_id, _existing = STORE.account_by_google(google_id)
+            if existing_id and existing_id != link_account_id:
+                raise UpstreamError(409, "already_linked", "That Google account is already linked to a different account.")
+            STORE.link_google(link_account_id, google_id, google_email)
+            account_id, linked = link_account_id, True
+        else:
+            account_id, record = STORE.account_by_google(google_id)
+            if account_id:
+                linked = True
+            else:
+                record = STORE.create_google_account(google_id, google_email)
+                account_id, linked = record["accountId"], False
+
+        handoff = STORE.put_handoff(account_id, linked)
+        location = "/api/auth/google/done?code=" + urllib.parse.quote(handoff)
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self._log("GET", "/api/auth/google/callback", 302, started)
+
+    def _google_done(self, started):
+        query = (self.path or "").split("?", 1)[1] if "?" in (self.path or "") else ""
+        code = ""
+        for pair in query.split("&"):
+            key, _, value = pair.partition("=")
+            if urllib.parse.unquote_plus(key) == "code":
+                code = urllib.parse.unquote_plus(value)
+        if not code:
+            raise UpstreamError(400, "missing_code", "No sign-in code on that link. Start again.")
+        safe = "".join(ch for ch in code if ch.isalnum())
+        body = (
+            "<!doctype html><meta charset=utf-8><title>Fo sign-in</title>"
+            "<style>body{font-family:system-ui,sans-serif;background:#050505;color:#ffffff;"
+            "margin:0;padding:48px 24px;text-align:center}h1{font-size:20px;font-weight:600}"
+            "p{font-size:15px;line-height:1.5;color:#828282}a.button{display:inline-block;margin-top:24px;"
+            "padding:14px 22px;border-radius:14px;background:#ffffff;color:#050505;text-decoration:none;"
+            "font-size:15px}code{display:block;margin-top:28px;font-size:13px;color:#828282;word-break:break-all}</style>"
+            "<h1>Signed in with Google</h1>"
+            "<p>Open the app to finish signing in. The code below is good for two minutes.</p>"
+            '<a class="button" href="dax://auth?code=%s">Open the app</a>'
+            "<code>%s</code>" % (safe, safe)
+        ).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+        self._log("GET", "/api/auth/google/done", 200, started)
 
     def _github_start(self, started):
         if not GITHUB_OAUTH_READY:
