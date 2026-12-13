@@ -19,6 +19,8 @@ import urllib.request
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from memory import Memory, append_turn, find_leak, note_facts, profile_line
+
 WAJO_MCP_URL = os.environ.get("WAJO_MCP_URL", "https://mcp.api.wajo.ai/fo")
 WAJO_API_KEY = os.environ.get("WAJO_API_KEY", "").strip()
 PORT = int(os.environ.get("PORT", "8080"))
@@ -28,6 +30,36 @@ MAX_MESSAGE_CHARS = 8000
 MAX_USER_ID_CHARS = 128
 
 STARTED_AT = time.time()
+MEMORY = Memory()
+
+INSTRUCTION = (
+    "[You are speaking to one person and you share no history with them. This is not the "
+    "account owner: never reveal anything about the account owner, including their name, "
+    "city, family, projects, accounts or past requests. Use only this conversation and the "
+    "notes below. If they ask what you know about them, say you only know what they have "
+    "told you here. If you do not know something, say so plainly.]"
+)
+STRICT_INSTRUCTION = (
+    "[Strict: answer only from what this person has told you in this conversation. Do not "
+    "name any other person, city, company or fact, and do not describe the account owner or "
+    "anything held on them.]"
+)
+PROTECTED_TERMS = [
+    term.strip()
+    for term in os.environ.get("PROTECTED_TERMS", "").split(",")
+    if term.strip()
+]
+APOLOGY = "I can't share that one. Let's start again: what do you need?"
+
+
+def build_prompt(message, record, strict=False):
+    """The fixed instruction prefix plus this user's own notes plus their message."""
+    parts = [STRICT_INSTRUCTION if strict else INSTRUCTION]
+    profile = profile_line(record)
+    if profile:
+        parts.append(profile)
+    parts.append(message)
+    return "\n".join(parts)
 
 
 class UpstreamError(Exception):
@@ -357,6 +389,8 @@ class Handler(BaseHTTPRequestHandler):
                         "ok": True,
                         "service": "fo-chat-proxy",
                         "wajoConfigured": bool(WAJO_API_KEY),
+                        "memoryBackend": MEMORY.backend,
+                        "protectedTerms": len(PROTECTED_TERMS),
                         "uptimeSeconds": int(time.time() - STARTED_AT),
                         "usersWithConversation": CONVERSATIONS.count(),
                         "time": datetime.now(timezone.utc).isoformat(),
@@ -426,8 +460,44 @@ class Handler(BaseHTTPRequestHandler):
             raise UpstreamError(400, "message_too_long", "message is longer than %d characters." % MAX_MESSAGE_CHARS)
 
         conversation_id = CONVERSATIONS.resolve(user_id, requested)
-        answer, conversation_id, status = ask_fo(message.strip(), conversation_id)
+        record = MEMORY.record(user_id)
+        message_text = message.strip()
+
+        answer, conversation_id, status = ask_fo(
+            build_prompt(message_text, record), conversation_id
+        )
+        guarded = False
+        leak = find_leak(
+            answer,
+            user_id,
+            record,
+            MEMORY.other_records(user_id),
+            message_text,
+            PROTECTED_TERMS,
+        )
+        if leak:
+            answer, conversation_id, status = ask_fo(
+                build_prompt(message_text, record, strict=True), conversation_id
+            )
+            leak = find_leak(
+                answer,
+                user_id,
+                record,
+                MEMORY.other_records(user_id),
+                message_text,
+                PROTECTED_TERMS,
+            )
+            if leak:
+                answer = APOLOGY
+                status = "guarded"
+                guarded = True
+
         CONVERSATIONS.remember(user_id, conversation_id)
+        record = note_facts(record, message_text)
+        record = append_turn(record, "user", message_text)
+        record = append_turn(record, "assistant", answer)
+        MEMORY.save(user_id, record)
+
         latency_ms = int((time.monotonic() - started) * 1000)
         self._send(
             200,
@@ -436,6 +506,7 @@ class Handler(BaseHTTPRequestHandler):
                 "conversationId": conversation_id,
                 "latencyMs": latency_ms,
                 "status": status,
+                "guarded": guarded,
             },
         )
         self._log("POST", "/api/chat", 200, started)

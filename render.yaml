@@ -4,7 +4,7 @@ services:
     runtime: python
     plan: free
     rootDir: proxy
-    buildCommand: "echo no build step: standard library only"
+    buildCommand: "pip install -r requirements.txt"
     startCommand: "python server.py"
     healthCheckPath: /api/health
     envVars:
@@ -14,3 +14,15 @@ services:
         value: https://mcp.api.wajo.ai/fo
       - key: PYTHON_VERSION
         value: 3.12.7
+      - key: PROTECTED_TERMS
+        sync: false
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: fo-memory
+          property: connectionString
+  - type: keyvalue
+    name: fo-memory
+    plan: free
+    ipAllowList: []
+    maxmemoryPolicy: allkeys-lru

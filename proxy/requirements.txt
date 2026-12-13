@@ -1,1 +1,2 @@
-# No third-party dependencies: the proxy uses only the Python standard library.
+# One dependency: the Redis client for the per-user memory store.
+redis>=5.0,<6
