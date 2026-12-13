@@ -120,6 +120,24 @@ class Store:
             return None, None
         return account_id, self.account(account_id)
 
+    def _email_key(self, email):
+        return "%s:email:%s" % (PREFIX, email)
+
+    def account_by_email(self, email):
+        account_id = self._get(self._email_key(email))
+        if not account_id:
+            return None, None
+        return account_id, self.account(account_id)
+
+    def link_email(self, account_id, email):
+        record = self.account(account_id)
+        if not record:
+            return None
+        record["email"] = email
+        self.save_account(account_id, record)
+        self._set(self._email_key(email), account_id, ttl=TTL_SECONDS * 12)
+        return record
+
     def account(self, account_id):
         raw = self._get(self._acct_key(account_id))
         if not raw:
@@ -191,13 +209,14 @@ class Store:
         except ValueError:
             return None
 
-    def create_account(self, phone, password, recovery_code):
+    def create_account(self, phone, password, recovery_code, email=None):
         account_id = "acct_" + secrets.token_hex(12)
         salt, digest = auth.hash_password(password)
         rsalt, rdigest = auth.hash_recovery(recovery_code)
         record = {
             "accountId": account_id,
             "phone": phone,
+            "email": email,
             "passwordSalt": salt,
             "passwordHash": digest,
             "recoverySalt": rsalt,
@@ -209,6 +228,8 @@ class Store:
             "canary": {"checks": 0, "failures": 0, "lastResult": "pending", "lastRunAt": ""},
         }
         self.save_account(account_id, record)
+        if email:
+            self._set(self._email_key(email), account_id, ttl=TTL_SECONDS * 12)
         return record
 
     # -------------------------------------------------------------- sessions
