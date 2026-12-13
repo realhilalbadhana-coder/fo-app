@@ -12,13 +12,22 @@ object Palette {
     val textSecondary = Color(0xFF828282)
     val placeholder = Color(0xFF444444)
     val label = Color(0xFFE8E8E8)
-    val underline = Color(0xFF676767)
+    val underline = Color(0xFF4A4A4A)
     val link = Color(0xFF4B54D8)
 
     // Sign in button: dark teal at the left, deep purple at the right.
     val buttonStart = Color(0xFF0B2A33)
     val buttonMid = Color(0xFF14172E)
     val buttonEnd = Color(0xFF3B2C4A)
+
+    // The bloom behind the page, rising from the bottom right.
+    val bloomCore = Color(0xE6FFFFFF)
+    val bloom = Color(0x8CFFFFFF)
+    val bloomWide = Color(0x33FFFFFF)
+    val bloomFade = Color(0x1AFFFFFF)
+
+    // A faint light along the button's edge.
+    val buttonEdge = Color(0x26FFFFFF)
 
     // Glass pills over the page.
     val pillFill = Color(0x14FFFFFF)
