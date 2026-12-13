@@ -81,6 +81,28 @@ object Api {
         SignupResult(json.getString("accountId"), json.getString("recoveryCode"))
     }
 
+    /** Email and password: the second way in, alongside phone. Same account rules. */
+    fun signupWithEmail(context: Context, email: String, password: String): ApiResult<SignupResult> = guard {
+        val json = post(
+            "/api/signup",
+            JSONObject().put("email", email).put("password", password),
+            token = null,
+            readTimeoutMs = 30_000,
+        )
+        TokenStore.save(context, json.getString("accessToken"), json.getString("refreshToken"))
+        SignupResult(json.getString("accountId"), json.getString("recoveryCode"))
+    }
+
+    fun signinWithEmail(context: Context, email: String, password: String): ApiResult<Unit> = guard {
+        val json = post(
+            "/api/signin",
+            JSONObject().put("email", email).put("password", password),
+            token = null,
+            readTimeoutMs = 30_000,
+        )
+        TokenStore.save(context, json.getString("accessToken"), json.getString("refreshToken"))
+    }
+
     fun signin(context: Context, phone: String, password: String): ApiResult<Unit> = guard {
         val json = post(
             "/api/signin",
