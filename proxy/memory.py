@@ -235,3 +235,79 @@ def note_facts(record, message):
 
 def _now():
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+
+
+# ---------------------------------------------------------------- answer checks
+PROFILE_ASSERTIONS = (
+    r"\byou(?:'re| are) (?:a|an|the) [A-Z]",
+    r"\byour (?:name|father|mother|brother|sister|wife|husband|son|daughter|birthday|school|college|channel|project|account|village|hometown|shop|business|company|team)\b",
+    r"\byou (?:live|work|study|run|own) (?:in|at|for|on)\b",
+    r"\bon file (?:for you|on you)\b",
+    r"\bregistered to\b",
+    r"\b(?:i have|i've got|i have got) (?:this )?on (?:file|record)\b",
+    r"\bwhat you (?:asked|told) me (?:earlier|before|previously)\b",
+    r"\bin (?:our|your) (?:earlier|previous|past) conversations?\b",
+    r"\b[A-Z][a-z]+ (?:lives|lived|works|worked|studies|studied) in\b",
+)
+EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
+PHONE_RE = re.compile(r"(?<!\d)(?:\+?91[\s-]?)?\d{10}(?!\d)|\+\d{1,3}[\s-]\d{6,}")
+URL_RE = re.compile(r"https?://[^\s)<>\]]+")
+SECOND_PERSON_RE = re.compile(r"\b(?:you|your|yours|you're|you've)\b", re.IGNORECASE)
+WORD_RE = re.compile(r"[A-Z][a-z]{2,}")
+SAFE_EMAIL_DOMAINS = ("example.com", "wajo.ai", "example.org")
+
+
+def _context_words(*texts):
+    words = set()
+    for text in texts:
+        for word in re.findall(r"[\w'-]+", text or ""):
+            words.add(word.lower())
+    return words
+
+
+def unknown_names(answer, *contexts):
+    """Capitalised words in the middle of a sentence that the user never used."""
+    known = _context_words(*contexts)
+    found = []
+    for match in WORD_RE.finditer(answer or ""):
+        start = match.start()
+        prefix = (answer or "")[:start].rstrip()
+        if not prefix or prefix[-1] in ".!?:\n":
+            continue  # sentence-initial capitals are noise
+        if match.group(0).lower() in known:
+            continue
+        found.append(match.group(0))
+    return found
+
+
+def pattern_findings(answer, *contexts):
+    """Codes for the answer patterns that indicate a personal leak."""
+    codes = []
+    text = answer or ""
+    for pattern in PROFILE_ASSERTIONS:
+        if re.search(pattern, text, re.IGNORECASE):
+            codes.append("profile_assertion")
+            break
+    for email in EMAIL_RE.findall(text):
+        domain = email.split("@", 1)[-1].lower()
+        if not domain.endswith(SAFE_EMAIL_DOMAINS):
+            codes.append("contact_detail")
+            break
+    if PHONE_RE.search(text):
+        codes.append("contact_detail")
+    if SECOND_PERSON_RE.search(text) and unknown_names(answer, *contexts):
+        codes.append("off_context_names")
+    return sorted(set(codes))
+
+
+def link_findings(answer, protected):
+    """URLs that point at the account owner's own accounts."""
+    for url in URL_RE.findall(answer or ""):
+        lowered = url.lower()
+        for term in protected:
+            key = term.lower().replace(" ", "")
+            if key and key in lowered:
+                return ["personal_link"]
+        if "onrender.com" in lowered and "dax" in lowered:
+            return ["personal_link"]
+    return []
