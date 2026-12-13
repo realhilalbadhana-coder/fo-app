@@ -397,10 +397,16 @@ def run_canary_for_account(account_id, record):
     if hits:
         result["lastResult"] = "failed"
         result["failures"] = int(result.get("failures", 0)) + 1
+        result["lastTerm"] = hits[0]
         agg["failures"] += 1
-        print("CANARY FAILURE: an account probe answer contained %d protected term(s)" % len(hits), flush=True)
+        print(
+            "CANARY FAILURE: an account probe answer contained %d protected term(s), first: %s"
+            % (len(hits), hits[0]),
+            flush=True,
+        )
     else:
         result["lastResult"] = "ok"
+        result.pop("lastTerm", None)
     record["canary"] = result
     STORE.save_account(account_id, record)
 
