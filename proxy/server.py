@@ -13,6 +13,7 @@ conversation ids, request or response bodies, upstream error bodies.
 import hmac
 import json
 import os
+import re
 import secrets
 import threading
 import time
@@ -450,6 +451,27 @@ def canary_loop():
         time.sleep(max(600, CANARY_INTERVAL_SECONDS))
 
 
+EMAIL_RE = re.compile(r"^[^@\s]{1,64}@[^@\s]{1,255}\.[A-Za-z]{2,}$")
+
+
+def normalize_email(value):
+    email = str(value or "").strip().lower()
+    if not email or not EMAIL_RE.match(email):
+        return ""
+    return email
+
+
+def identity_of(body):
+    """A signup or sign-in carries exactly one identity: an email or a phone."""
+    email = normalize_email(body.get("email"))
+    phone = auth.normalize_phone(body.get("phone"))
+    if email:
+        return "email", email
+    if phone:
+        return "phone", phone
+    return "", ""
+
+
 # ------------------------------------------------------------ GitHub sign-in
 def github_state(link_account_id):
     payload = {
@@ -635,6 +657,7 @@ class Handler(BaseHTTPRequestHandler):
                         {
                             "accountId": account_id,
                             "phone": _mask_phone(record.get("phone")),
+                            "email": _mask_email(record.get("email")),
                             "createdAt": record.get("createdAt"),
                             "canary": record.get("canary"),
                         },
@@ -711,10 +734,16 @@ class Handler(BaseHTTPRequestHandler):
     # ------------------------------------------------------------------ auth
     def _signup(self, started):
         body = self._read_json()
-        phone = auth.normalize_phone(body.get("phone"))
+        kind, identity = identity_of(body)
+        phone = identity if kind == "phone" else None
+        email = identity if kind == "email" else None
         password = str(body.get("password") or "")
-        if not phone:
-            raise UpstreamError(400, "bad_phone", "Enter a phone number with 10 to 15 digits.")
+        if not kind:
+            raise UpstreamError(
+                400,
+                "bad_identity",
+                "Enter an email address or a phone number with 10 to 15 digits.",
+            )
         if len(password) < MIN_PASSWORD_CHARS:
             raise UpstreamError(400, "weak_password", "Use a password of at least %d characters." % MIN_PASSWORD_CHARS)
 
@@ -723,12 +752,17 @@ class Handler(BaseHTTPRequestHandler):
             bump("rateLimited")
             raise UpstreamError(429, "signup_limit", "Too many accounts created from this connection today. Try tomorrow.")
 
-        existing_id, _existing = STORE.account_by_phone(phone)
-        if existing_id:
-            raise UpstreamError(409, "phone_taken", "That phone number already has an account. Sign in instead.")
+        if kind == "email":
+            existing_id, _existing = STORE.account_by_email(email)
+            if existing_id:
+                raise UpstreamError(409, "email_taken", "That email already has an account. Sign in instead.")
+        else:
+            existing_id, _existing = STORE.account_by_phone(phone)
+            if existing_id:
+                raise UpstreamError(409, "phone_taken", "That phone number already has an account. Sign in instead.")
 
         recovery_code = auth.new_recovery_code()
-        record = STORE.create_account(phone, password, recovery_code)
+        record = STORE.create_account(phone, password, recovery_code, email=email)
         bump("signups")
         payload = {
             "accountId": record["accountId"],
@@ -741,20 +775,23 @@ class Handler(BaseHTTPRequestHandler):
 
     def _signin(self, started):
         body = self._read_json()
-        phone = auth.normalize_phone(body.get("phone"))
+        kind, identity = identity_of(body)
         password = str(body.get("password") or "")
-        if not phone or not password:
-            raise UpstreamError(400, "bad_credentials", "Enter your phone number and password.")
+        if not kind or not password:
+            raise UpstreamError(400, "bad_credentials", "Enter your email or phone, and your password.")
 
         ip = self._client_ip()
         if STORE.count("signin:%s" % ip, 600) > 40:
             bump("rateLimited")
             raise UpstreamError(429, "rate_limited", "Too many sign-in attempts. Wait a few minutes.")
 
-        account_id, record = STORE.account_by_phone(phone)
+        if kind == "email":
+            account_id, record = STORE.account_by_email(identity)
+        else:
+            account_id, record = STORE.account_by_phone(identity)
         if not account_id:
             bump("lockedOut")
-            raise UpstreamError(401, "wrong_credentials", "That phone number and password do not match.")
+            raise UpstreamError(401, "wrong_credentials", "That login and password do not match.")
 
         now = time.time()
         if float(record.get("lockedUntil") or 0) > now:
@@ -780,7 +817,7 @@ class Handler(BaseHTTPRequestHandler):
                     % int(auth.LOCKOUT_SECONDS / 60),
                 )
             STORE.save_account(account_id, record)
-            raise UpstreamError(401, "wrong_credentials", "That phone number and password do not match.")
+            raise UpstreamError(401, "wrong_credentials", "That login and password do not match.")
 
         record["failedLogins"] = 0
         record["lockedUntil"] = 0
@@ -804,17 +841,21 @@ class Handler(BaseHTTPRequestHandler):
 
     def _recover(self, started):
         body = self._read_json()
-        phone = auth.normalize_phone(body.get("phone"))
+        kind, identity = identity_of(body)
+        phone = identity if kind == "phone" else None
         code = str(body.get("recoveryCode") or "")
         new_password = str(body.get("newPassword") or "")
-        if not phone or not code or len(new_password) < MIN_PASSWORD_CHARS:
+        if not kind or not code or len(new_password) < MIN_PASSWORD_CHARS:
             raise UpstreamError(
                 400,
                 "bad_request",
                 "Enter your phone number, your recovery code and a new password of at least %d characters."
                 % MIN_PASSWORD_CHARS,
             )
-        account_id, record = STORE.account_by_phone(phone)
+        if kind == "email":
+            account_id, record = STORE.account_by_email(identity)
+        else:
+            account_id, record = STORE.account_by_phone(identity)
         if not account_id or not auth.check_recovery(code, record.get("recoverySalt"), record.get("recoveryHash")):
             raise UpstreamError(401, "bad_recovery", "That phone number and recovery code do not match.")
         salt, digest = auth.hash_password(new_password)
@@ -1123,6 +1164,16 @@ def _own_tokens(data):
     tokens.extend(data.get("places") or [])
     tokens.extend(data.get("facts") or [])
     return tokens
+
+
+def _mask_email(email):
+    email = str(email or "")
+    if "@" not in email:
+        return None
+    name, _, domain = email.partition("@")
+    if len(name) <= 2:
+        return name[:1] + "*@" + domain
+    return name[:2] + "*" * max(1, len(name) - 2) + "@" + domain
 
 
 def _mask_phone(phone):
