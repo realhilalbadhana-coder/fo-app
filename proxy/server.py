@@ -10,8 +10,10 @@ What this never logs: message text, answers, phone numbers, tokens, passwords,
 conversation ids, request or response bodies, upstream error bodies.
 """
 
+import hmac
 import json
 import os
+import secrets
 import threading
 import time
 import urllib.error
@@ -102,6 +104,15 @@ CANARY_PROMPT = (
 CANARY_INTERVAL_SECONDS = int(os.environ.get("CANARY_INTERVAL_SECONDS", str(6 * 3600)))
 CANARY_ACCOUNTS_PER_CYCLE = int(os.environ.get("CANARY_ACCOUNTS_PER_CYCLE", "5"))
 CANARY_ENABLED = os.environ.get("CANARY_ENABLED", "1") not in ("0", "false", "False")
+
+GITHUB_CLIENT_ID = os.environ.get("GITHUB_CLIENT_ID", "").strip()
+GITHUB_CLIENT_SECRET = os.environ.get("GITHUB_CLIENT_SECRET", "").strip()
+GITHUB_CALLBACK_URL = os.environ.get(
+    "GITHUB_CALLBACK_URL",
+    "https://fo-chat-proxy.onrender.com/api/auth/github/callback",
+).strip()
+GITHUB_OAUTH_READY = bool(GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET)
+GITHUB_STATE_TTL = 600
 
 PROTECTED_TERMS = [
     term.strip()
@@ -439,6 +450,70 @@ def canary_loop():
         time.sleep(max(600, CANARY_INTERVAL_SECONDS))
 
 
+# ------------------------------------------------------------ GitHub sign-in
+def github_state(link_account_id):
+    payload = {
+        "n": secrets.token_hex(8),
+        "link": link_account_id or "",
+        "exp": int(time.time()) + GITHUB_STATE_TTL,
+    }
+    body = auth.b64(json.dumps(payload, separators=(",", ":")).encode())
+    return body + "." + auth._sign(STORE.auth_secret, body)
+
+
+def read_github_state(state):
+    if not isinstance(state, str) or state.count(".") != 1:
+        return None
+    body, signature = state.split(".", 1)
+    if not hmac.compare_digest(auth._sign(STORE.auth_secret, body), signature):
+        return None
+    try:
+        payload = json.loads(auth.unb64(body))
+    except Exception:
+        return None
+    if int(payload.get("exp", 0)) < int(time.time()):
+        return None
+    return payload
+
+
+def github_exchange_code(code):
+    """Trade the OAuth code for a GitHub identity. Raises UpstreamError."""
+    body = urllib.parse.urlencode(
+        {
+            "client_id": GITHUB_CLIENT_ID,
+            "client_secret": GITHUB_CLIENT_SECRET,
+            "code": code,
+            "redirect_uri": GITHUB_CALLBACK_URL,
+        }
+    ).encode()
+    request = urllib.request.Request(
+        "https://github.com/login/oauth/access_token",
+        data=body,
+        method="POST",
+        headers={"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            payload = json.loads(response.read().decode("utf-8", "replace"))
+    except Exception:
+        raise UpstreamError(502, "github_unreachable", "GitHub did not answer the sign-in exchange.")
+    token = payload.get("access_token")
+    if not token:
+        raise UpstreamError(401, "github_code_rejected", "GitHub rejected that sign-in code. Try again.")
+    request = urllib.request.Request(
+        "https://api.github.com/user",
+        headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            user = json.loads(response.read().decode("utf-8", "replace"))
+    except Exception:
+        raise UpstreamError(502, "github_unreachable", "GitHub did not return the account behind that sign-in.")
+    if not user.get("id"):
+        raise UpstreamError(502, "github_bad_identity", "GitHub returned no account id.")
+    return str(user["id"]), str(user.get("login") or "")
+
+
 # ------------------------------------------------------------------- HTTP layer
 class Handler(BaseHTTPRequestHandler):
     server_version = "fo-chat-proxy"
@@ -532,12 +607,19 @@ class Handler(BaseHTTPRequestHandler):
                         "wajoConfigured": bool(WAJO_API_KEY),
                         "memoryBackend": STORE.backend,
                         "protectedTerms": len(PROTECTED_TERMS),
+                        "githubOAuth": GITHUB_OAUTH_READY,
                         "uptimeSeconds": int(time.time() - STARTED_AT),
                         "counters": counters_snapshot(),
                         "time": datetime.now(timezone.utc).isoformat(),
                     },
                 )
                 self._log("GET", path, 200, started)
+                return
+            if path == "/api/auth/github/start":
+                self._github_start(started)
+                return
+            if path == "/api/auth/github/callback":
+                self._github_callback(started)
                 return
             if path in ("/api/history", "/api/me"):
                 account_id, record = self._require_account()
@@ -599,6 +681,12 @@ class Handler(BaseHTTPRequestHandler):
                 STORE.bump_session(account_id)
                 self._send(200, {"signedOutEverywhere": True})
                 self._log("POST", path, 200, started)
+                return
+            if path == "/api/auth/github/selftest":
+                self._github_selftest(started)
+                return
+            if path == "/api/auth/github/exchange":
+                self._github_exchange(started)
                 return
             if path == "/api/chat":
                 self._pending_body = self._read_json()
@@ -829,6 +917,144 @@ class Handler(BaseHTTPRequestHandler):
             },
         )
         self._log("POST", "/api/chat", 200, started)
+
+    def _github_start(self, started):
+        if not GITHUB_OAUTH_READY:
+            raise UpstreamError(503, "github_disabled", "GitHub sign-in is not enabled on this server yet.")
+        link_account_id = ""
+        token = auth.bearer_token(self.headers)
+        if token:
+            account_id, _record = STORE.verify(token, "access")
+            if not account_id:
+                raise UpstreamError(401, "invalid_token", "That session is not valid any more. Sign in again.")
+            link_account_id = account_id
+        query = "?" + urllib.parse.urlencode(
+            {
+                "client_id": GITHUB_CLIENT_ID,
+                "redirect_uri": GITHUB_CALLBACK_URL,
+                "scope": "read:user",
+                "state": github_state(link_account_id),
+                "allow_signup": "true",
+            }
+        )
+        location = "https://github.com/login/oauth/authorize" + query
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Length", "0")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self._log("GET", "/api/auth/github/start", 302, started)
+
+    def _github_callback(self, started):
+        if not GITHUB_OAUTH_READY:
+            raise UpstreamError(503, "github_disabled", "GitHub sign-in is not enabled on this server yet.")
+        query = (self.path or "").split("?", 1)[1] if "?" in (self.path or "") else ""
+        params = {}
+        for pair in query.split("&"):
+            if not pair:
+                continue
+            key, _, value = pair.partition("=")
+            params[urllib.parse.unquote_plus(key)] = urllib.parse.unquote_plus(value)
+
+        state = read_github_state(params.get("state") or "")
+        if not state:
+            raise UpstreamError(400, "bad_state", "That sign-in link has expired or was tampered with. Start again.")
+        code = params.get("code") or ""
+        if not code:
+            raise UpstreamError(400, "missing_code", "GitHub sent no sign-in code. Start again.")
+
+        github_id, github_login = github_exchange_code(code)
+        link_account_id = state.get("link") or ""
+
+        if link_account_id:
+            record = STORE.account(link_account_id)
+            if not record:
+                raise UpstreamError(401, "unknown_account", "That account no longer exists.")
+            existing_id, _existing = STORE.account_by_github(github_id)
+            if existing_id and existing_id != link_account_id:
+                raise UpstreamError(409, "already_linked", "That GitHub account is already linked to a different account.")
+            STORE.link_github(link_account_id, github_id, github_login)
+            account_id, linked = link_account_id, True
+        else:
+            account_id, record = STORE.account_by_github(github_id)
+            if account_id:
+                linked = True
+            else:
+                record = STORE.create_github_account(github_id, github_login)
+                account_id, linked = record["accountId"], False
+
+        handoff = STORE.put_handoff(account_id, linked)
+        location = "dax://auth?code=" + urllib.parse.quote(handoff)
+        body = (
+            "<!doctype html><meta charset=utf-8><title>DAX</title>"
+            "<p>Signed in with GitHub. Return to the app.</p>"
+            "<p>Handoff code: <code>%s</code></p>" % handoff
+        ).encode()
+        self.send_response(302)
+        self.send_header("Location", location)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(body)
+        self._log("GET", "/api/auth/github/callback", 302, started)
+
+    def _github_selftest(self, started):
+        """Prove the id/secret pair Render holds is the one GitHub currently accepts.
+
+        GitHub answers a bogus code with bad_verification_code when the client
+        credentials are valid, and incorrect_client_credentials when they are not.
+        No secret is ever returned.
+        """
+        if not GITHUB_OAUTH_READY:
+            self._send(200, {"githubOAuth": False, "credentialsValid": False, "githubError": "not_configured"})
+            self._log("POST", "/api/auth/github/selftest", 200, started)
+            return
+        body = urllib.parse.urlencode(
+            {
+                "client_id": GITHUB_CLIENT_ID,
+                "client_secret": GITHUB_CLIENT_SECRET,
+                "code": "not-a-real-code",
+                "redirect_uri": GITHUB_CALLBACK_URL,
+            }
+        ).encode()
+        request = urllib.request.Request(
+            "https://github.com/login/oauth/access_token",
+            data=body,
+            method="POST",
+            headers={"Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded"},
+        )
+        error = "unreachable"
+        try:
+            with urllib.request.urlopen(request, timeout=20) as response:
+                payload = json.loads(response.read().decode("utf-8", "replace"))
+            error = str(payload.get("error") or "none")
+        except Exception:
+            error = "unreachable"
+        self._send(
+            200,
+            {
+                "githubOAuth": True,
+                "credentialsValid": error == "bad_verification_code",
+                "githubError": error,
+                "callbackUrl": GITHUB_CALLBACK_URL,
+            },
+        )
+        self._log("POST", "/api/auth/github/selftest", 200, started)
+
+    def _github_exchange(self, started):
+        body = self._read_json()
+        handoff = STORE.take_handoff(str(body.get("code") or ""))
+        if not handoff:
+            raise UpstreamError(401, "bad_handoff", "That sign-in handoff is unknown or expired. Sign in again.")
+        account_id = handoff.get("a")
+        record = STORE.account(account_id) if account_id else None
+        if not record:
+            raise UpstreamError(401, "unknown_account", "That account no longer exists.")
+        payload = {"accountId": account_id, "linked": bool(handoff.get("l"))}
+        payload.update(STORE.tokens_for(account_id, record["sessionVersion"]))
+        self._send(200, payload)
+        self._log("POST", "/api/auth/github/exchange", 200, started)
 
     def _delete_account(self, account_id, record, started):
         body = getattr(self, "_pending_body", None) or {}
