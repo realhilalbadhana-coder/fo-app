@@ -1,5 +1,7 @@
 package com.hilal.fochat
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -52,14 +54,31 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
+/** The one-time code GitHub sign-in hands back through dax://auth?code=... */
+private val pendingGithubCode = mutableStateOf<String?>(null)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        pendingGithubCode.value = githubCodeFrom(intent)
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) { App() }
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val code = githubCodeFrom(intent)
+        if (code != null) pendingGithubCode.value = code
+    }
+
+    private fun githubCodeFrom(intent: Intent?): String? {
+        val data = intent?.data ?: return null
+        if (data.scheme != "dax" || data.host != "auth") return null
+        return data.getQueryParameter("code")?.takeIf { it.isNotBlank() }
     }
 }
 
@@ -68,6 +87,21 @@ private fun App() {
     val context = LocalContext.current
     var signedIn by remember { mutableStateOf(TokenStore.signedIn(context)) }
     var pendingSignup by remember { mutableStateOf<SignupResult?>(null) }
+    var githubBusy by remember { mutableStateOf(false) }
+    var githubError by remember { mutableStateOf<String?>(null) }
+
+    // A GitHub sign-in came back through the deep link: trade the code for a session.
+    LaunchedEffect(pendingGithubCode.value) {
+        val code = pendingGithubCode.value ?: return@LaunchedEffect
+        githubBusy = true
+        githubError = null
+        when (val result = withContext(Dispatchers.IO) { Api.githubExchange(context, code) }) {
+            is ApiResult.Ok -> signedIn = true
+            is ApiResult.Failure -> githubError = result.message
+        }
+        pendingGithubCode.value = null
+        githubBusy = false
+    }
 
     val signup = pendingSignup
     when {
@@ -82,12 +116,25 @@ private fun App() {
         else -> AuthScreen(
             onSignedIn = { signedIn = true },
             onSignedUp = { pendingSignup = it },
+            githubBusy = githubBusy,
+            githubError = githubError,
+            onGithub = {
+                githubError = null
+                val intent = Intent(Intent.ACTION_VIEW, Uri.parse(Api.githubStartUrl()))
+                context.startActivity(intent)
+            },
         )
     }
 }
 
 @Composable
-private fun AuthScreen(onSignedIn: () -> Unit, onSignedUp: (SignupResult) -> Unit) {
+private fun AuthScreen(
+    onSignedIn: () -> Unit,
+    onSignedUp: (SignupResult) -> Unit,
+    githubBusy: Boolean,
+    githubError: String?,
+    onGithub: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var creating by remember { mutableStateOf(false) }
@@ -167,6 +214,20 @@ private fun AuthScreen(onSignedIn: () -> Unit, onSignedUp: (SignupResult) -> Uni
         }
         TextButton(onClick = { creating = !creating; error = null }, enabled = !busy) {
             Text(if (creating) "I already have an account" else "I need an account")
+        }
+        OutlinedButton(
+            onClick = onGithub,
+            enabled = !busy && !githubBusy,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (githubBusy) "Finishing GitHub sign-in…" else "Continue with GitHub")
+        }
+        githubError?.let {
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium,
+            )
         }
         if (busy) {
             Row(verticalAlignment = Alignment.CenterVertically) {
