@@ -16,6 +16,12 @@ services:
         value: 3.12.7
       - key: PROTECTED_TERMS
         sync: false
+      - key: GITHUB_CLIENT_ID
+        value: Ov23lie9XE6BbZbgXv6U
+      - key: GITHUB_CLIENT_SECRET
+        sync: false
+      - key: GITHUB_CALLBACK_URL
+        value: https://fo-chat-proxy.onrender.com/api/auth/github/callback
       - key: REDIS_URL
         fromService:
           type: keyvalue
