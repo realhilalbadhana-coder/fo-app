@@ -22,14 +22,17 @@ object Palette {
 
     // The bloom behind the page, rising from the bottom right.
     val bloomCore = Color(0xFFFFFFFF)
-    val bloom = Color(0xB3FFFFFF)
-    val bloomWide = Color(0x40FFFFFF)
+    // The bloom's own alphas live in PageBackground's gradient stops.
+    val bloom = Color(0x66FFFFFF)
+    val bloomWide = Color(0x12FFFFFF)
     val bloomFade = Color(0x1AFFFFFF)
 
     // A faint light along the button's edge.
     val buttonEdge = Color(0x26FFFFFF)
+    val buttonGlow = Color(0xFF3B2C4A)
 
     // Glass pills over the page.
-    val pillFill = Color(0x14FFFFFF)
-    val pillBorder = Color(0x1FFFFFFF)
+    val pillFill = Color(0x1FFFFFFF)
+    val pillTint = Color(0x0D000000)
+    val pillBorder = Color(0x40FFFFFF)
 }
