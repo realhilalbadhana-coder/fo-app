@@ -1,11 +1,16 @@
 package com.hilal.fochat
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,9 +32,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
@@ -51,37 +58,41 @@ private val PagePadding = 30.dp
 /** The page, with the reference's soft bloom rising from the bottom right. */
 @Composable
 private fun PageBackground() {
-    val density = LocalDensity.current
-    val pageWidthPx = with(density) { 393.dp.toPx() }
-    val pageHeightPx = with(density) { 852.dp.toPx() }
-    val widePx = with(density) { 900.dp.toPx() }
-    val corePx = with(density) { 520.dp.toPx() }
-    Box(
+    // The bloom is a single radial gradient anchored at the page's bottom-right
+    // corner, sized from the real canvas so every width gets the same shape.
+    // Stop positions and alphas were fitted to the reference image's luminance
+    // (bright white core at the corner, ~0.3 alpha at 0.26 of the radius, gone by 0.65).
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(Palette.page)
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Palette.bloomWide, Palette.bloomFade, Palette.page),
-                    center = Offset(pageWidthPx, pageHeightPx),
-                    radius = widePx,
-                ),
-            )
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Palette.bloomCore, Palette.bloom, Palette.bloomFade, Palette.page),
-                    center = Offset(pageWidthPx, pageHeightPx),
-                    radius = corePx,
-                ),
-            )
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(Palette.bloomCore, Palette.bloom, Palette.bloomFade),
-                    center = Offset(pageWidthPx, pageHeightPx),
-                    radius = with(density) { 240.dp.toPx() },
-                ),
-            ),
-    )
+            .background(Palette.page),
+    ) {
+        val w = with(LocalDensity.current) { maxWidth.toPx() }
+        val h = with(LocalDensity.current) { maxHeight.toPx() }
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    val radius = maxOf(h * 1.02f, w * 1.6f)
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.00f to Palette.bloomCore,
+                                0.10f to Color(0xE0FFFFFF),
+                                0.20f to Color(0x8AFFFFFF),
+                                0.27f to Color(0x4DFFFFFF),
+                                0.36f to Color(0x1FFFFFFF),
+                                0.45f to Color(0x0DFFFFFF),
+                                0.60f to Color(0x05FFFFFF),
+                                1.00f to Color(0x00FFFFFF),
+                            ),
+                            center = Offset(w, h),
+                            radius = radius,
+                        ),
+                    )
+                },
+        )
+    }
 }
 
 @Composable
@@ -152,10 +163,11 @@ private fun UnderlineField(
 private fun GlassPill(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
-            .width(96.dp)
-            .height(48.dp)
-            .background(Palette.pillFill, RoundedCornerShape(14.dp))
-            .border(1.dp, Palette.pillBorder, RoundedCornerShape(14.dp)),
+            .width(86.dp)
+            .height(50.dp)
+            .background(Palette.pillTint, RoundedCornerShape(18.dp))
+            .background(Palette.pillFill, RoundedCornerShape(18.dp))
+            .border(1.dp, Palette.pillBorder, RoundedCornerShape(18.dp)),
         contentAlignment = Alignment.Center,
     ) { content() }
 }
@@ -183,7 +195,7 @@ private fun GitHubMark() {
         painter = rememberVectorPainter(vector),
         contentDescription = "Continue with GitHub",
         tint = Palette.textPrimary,
-        modifier = Modifier.size(18.dp),
+        modifier = Modifier.size(24.dp),
     )
 }
 
@@ -206,13 +218,27 @@ fun SignInScreen(
     var password by remember { mutableStateOf("") }
     var remember by remember { mutableStateOf(false) }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val compact = maxHeight < 700.dp
+        val topGap = if (compact) 16.dp else 30.dp
+        val logoToHeading = if (compact) 30.dp else 58.dp
+        val paraToForm = if (compact) 26.dp else 46.dp
+        val headingSize = if (compact) 32.sp else 39.sp
+        val headingLine = if (compact) 36.sp else 43.sp
         PageBackground()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = PagePadding),
+                .safeDrawingPadding()
+                .imePadding()
+                .padding(horizontal = PagePadding)
+                .padding(bottom = 92.dp),
         ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+            ) {
             Spacer(Modifier.height(30.dp))
             // His logo, at the height the reference's wordmark lockup occupies.
             Image(
@@ -224,12 +250,12 @@ fun SignInScreen(
                     .padding(start = 8.dp)
                     .height(18.dp),
             )
-            Spacer(Modifier.height(58.dp))
+            Spacer(Modifier.height(logoToHeading))
             Text(
                 text = Copy.heading,
                 color = Palette.textPrimary,
-                fontSize = 39.sp,
-                lineHeight = 43.sp,
+                fontSize = headingSize,
+                lineHeight = headingLine,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-1).sp,
             )
@@ -241,7 +267,7 @@ fun SignInScreen(
                 fontSize = 11.5.sp,
                 lineHeight = 16.sp,
             )
-            Spacer(Modifier.height(46.dp))
+            Spacer(Modifier.height(paraToForm))
             UnderlineField(
                 label = "Email",
                 placeholder = "you@gmail.com",
@@ -298,8 +324,8 @@ fun SignInScreen(
                     .shadow(
                         elevation = 12.dp,
                         shape = RoundedCornerShape(12.dp),
-                        ambientColor = Palette.buttonEdge,
-                        spotColor = Palette.buttonEdge,
+                        ambientColor = Palette.buttonGlow,
+                        spotColor = Palette.buttonGlow,
                     )
                     .background(
                         brush = Brush.horizontalGradient(
@@ -335,21 +361,27 @@ fun SignInScreen(
                     modifier = Modifier.clickable(enabled = !busy, onClick = onCreateProfile),
                 )
             }
-            Spacer(Modifier.weight(1f))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // Left slot: Google, the moment its client id exists.
-                Spacer(Modifier.width(96.dp))
-                // Centre slot: Apple, once there is a paid Apple developer account.
-                Spacer(Modifier.width(96.dp))
-                GlassPill {
-                    Box(Modifier.clickable(enabled = !busy, onClick = onGitHub)) { GitHubMark() }
-                }
+            Spacer(Modifier.height(20.dp))
             }
-            Spacer(Modifier.height(150.dp))
+            Spacer(Modifier.height(18.dp))
+        }
+        // The pill row spans the page, not the padded column, the way the reference does.
+        Row(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .safeDrawingPadding()
+                .padding(horizontal = 30.dp, vertical = 18.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // Left slot: Google, the moment its client id exists.
+            Spacer(Modifier.width(86.dp))
+            // Centre slot: Apple, once there is a paid Apple developer account.
+            Spacer(Modifier.width(86.dp))
+            GlassPill {
+                Box(Modifier.clickable(enabled = !busy, onClick = onGitHub)) { GitHubMark() }
+            }
         }
     }
 }
