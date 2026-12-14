@@ -175,10 +175,7 @@ fun IconButtonTint(@DrawableRes icon: Int, label: String, tint: Color = Light.te
 fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
     val tap = rememberTapHaptic()
     Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(Light.tile)
-            .padding(4.dp),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -190,18 +187,18 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
                     .then(
                         if (active) {
                             Modifier
-                                .shadow(10.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+                                .shadow(8.dp, RoundedCornerShape(50), ambientColor = Color(0x141F2A3A), spotColor = Color(0x141F2A3A))
                                 .background(Light.white, RoundedCornerShape(50))
                         } else {
                             Modifier
                         },
                     )
-                    .padding(horizontal = 22.dp, vertical = 9.dp),
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
             ) {
                 Text(
                     label,
-                    color = if (active) Light.text else Light.textSecondary,
-                    fontSize = 14.sp,
+                    color = Light.ink,
+                    fontSize = 18.sp,
                     fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
                 )
             }
@@ -210,58 +207,89 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
 }
 
 /**
- * The floating input capsule: plus (only when it has a real action), the placeholder,
- * the mic and the blue voice circle. A control is drawn only when its handler is set,
- * so nothing here is ever a button that does nothing.
+ * The composer, copied from his reference: one white capsule holding the plus, the
+ * text, the mic and the pale blue control on the right. The control is the send
+ * circle while there is text, and the voice control when there is none.
  */
 @Composable
-fun InputBar(
-    placeholder: String = "Ask Asterion",
-    onClick: () -> Unit = {},
+fun Composer(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSend: () -> Unit,
     onPlus: (() -> Unit)? = null,
     onVoice: (() -> Unit)? = null,
+    placeholder: String = "Ask Asterion",
+    speakLabel: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val tap = rememberTapHaptic()
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .shadow(20.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+            .shadow(18.dp, RoundedCornerShape(50), ambientColor = Color(0x1A1F2A3A), spotColor = Color(0x1A1F2A3A))
             .background(Light.white, RoundedCornerShape(50))
-            .height(56.dp)
-            .pressable {
-                tap()
-                onClick()
-            }
-            .padding(start = 8.dp, end = 6.dp),
+            .heightIn(min = 64.dp)
+            .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onPlus != null) {
-            IconButtonTint(AIcons.plus, "Add", onClick = onPlus)
+            IconButtonTint(AIcons.plus, "Add", Light.ink, 24, onClick = onPlus)
+            Spacer(Modifier.width(6.dp))
         }
-        Text(
-            placeholder,
-            color = Light.textSecondary,
-            fontSize = 17.sp,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = if (onPlus != null) 6.dp else 18.dp),
-        )
-        if (onVoice != null) {
-            IconButtonTint(AIcons.mic, "Voice input", onClick = onVoice)
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) {
+                Text(placeholder, color = Light.inkSoft, fontSize = 19.sp)
+            }
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Light.ink, fontSize = 19.sp),
+                maxLines = 4,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (value.isBlank()) {
+            if (onVoice != null) {
+                IconButtonTint(AIcons.mic, "Voice input", Light.ink, 22, onClick = onVoice)
+                Spacer(Modifier.width(6.dp))
+                if (speakLabel) {
+                    Row(
+                        modifier = Modifier
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Light.chipBlue)
+                            .pressable { tap(); onVoice() }
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        AIcon(AIcons.waveform, contentDescription = "Speak", tint = Light.ink, size = 18.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Speak", color = Light.ink, fontSize = 17.sp)
+                    }
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .background(Light.chipBlue)
+                            .pressable { tap(); onVoice() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AIcon(AIcons.waveform, contentDescription = "Speak", tint = Light.ink, size = 20.dp)
+                    }
+                }
+            }
+        } else {
             Box(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(Light.accentTint)
-                    .pressable { onVoice() },
+                    .background(Light.chipBlue)
+                    .pressable { tap(); onSend() },
                 contentAlignment = Alignment.Center,
             ) {
-                AIcon(AIcons.waveform, contentDescription = "Voice", tint = Light.accent, size = 22.dp)
+                AIcon(AIcons.arrowUp, contentDescription = "Send", tint = Light.ink, size = 22.dp)
             }
-        } else {
-            Spacer(Modifier.width(18.dp))
         }
     }
 }
