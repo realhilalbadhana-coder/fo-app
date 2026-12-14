@@ -15,15 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.GraphicEq
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.Menu
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -32,7 +23,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -63,7 +54,7 @@ fun TopBar(modelName: String = "Asterion 2.5 Flash", trailingAvatar: Boolean = t
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButtonTint(Icons.Outlined.Menu, "Menu")
+        IconButtonTint(AIcons.menu, "Menu")
         Box(
             Modifier
                 .weight(1f)
@@ -79,16 +70,11 @@ fun TopBar(modelName: String = "Asterion 2.5 Flash", trailingAvatar: Boolean = t
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                Icon(
-                    Icons.Outlined.KeyboardArrowDown,
-                    contentDescription = null,
-                    tint = Light.textSecondary,
-                    modifier = Modifier.size(20.dp),
-                )
+                AIcon(AIcons.chevronDown, tint = Light.textSecondary, size = 20.dp)
             }
         }
-        IconButtonTint(Icons.Outlined.Edit, "New chat")
-        IconButtonTint(Icons.Outlined.MoreVert, "More")
+        IconButtonTint(AIcons.pencil, "New chat")
+        IconButtonTint(AIcons.more, "More")
         if (trailingAvatar) {
             Box(
                 modifier = Modifier
@@ -102,9 +88,9 @@ fun TopBar(modelName: String = "Asterion 2.5 Flash", trailingAvatar: Boolean = t
 }
 
 @Composable
-fun IconButtonTint(icon: ImageVector, label: String, tint: Color = Light.text, size: Int = 24) {
+fun IconButtonTint(@DrawableRes icon: Int, label: String, tint: Color = Light.text, size: Int = 24) {
     Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-        Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(size.dp))
+        AIcon(icon, contentDescription = label, tint = tint, size = size.dp)
     }
 }
 
@@ -157,7 +143,7 @@ fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}) {
             .padding(start = 8.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButtonTint(Icons.Outlined.Add, "Add")
+        IconButtonTint(AIcons.plus, "Add")
         Text(
             placeholder,
             color = Light.textSecondary,
@@ -166,7 +152,7 @@ fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}) {
                 .weight(1f)
                 .padding(start = 6.dp),
         )
-        IconButtonTint(Icons.Outlined.Mic, "Voice input")
+        IconButtonTint(AIcons.mic, "Voice input")
         Box(
             modifier = Modifier
                 .size(44.dp)
@@ -174,12 +160,7 @@ fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}) {
                 .background(Light.accentTint),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                Icons.Outlined.GraphicEq,
-                contentDescription = "Live",
-                tint = Light.accent,
-                modifier = Modifier.size(22.dp),
-            )
+            AIcon(AIcons.waveform, contentDescription = "Live", tint = Light.accent, size = 22.dp)
         }
         Spacer(Modifier.width(2.dp))
     }
@@ -187,7 +168,7 @@ fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}) {
 
 /** A suggestion row on the home screen: outline icon then two lines of text. */
 @Composable
-fun SuggestionRow(icon: ImageVector, line1: String, line2: String, onClick: () -> Unit = {}) {
+fun SuggestionRow(@DrawableRes icon: Int, line1: String, line2: String, onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -202,7 +183,7 @@ fun SuggestionRow(icon: ImageVector, line1: String, line2: String, onClick: () -
                 .background(Light.iconWell),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = Light.text, modifier = Modifier.size(20.dp))
+            AIcon(icon, size = 20.dp)
         }
         Column(Modifier.padding(start = 18.dp)) {
             Text(line1, color = Light.text, fontSize = 16.sp, lineHeight = 21.sp)
