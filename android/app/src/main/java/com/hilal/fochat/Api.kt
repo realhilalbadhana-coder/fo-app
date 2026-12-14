@@ -26,6 +26,9 @@ data class ChatReply(val answer: String, val conversationId: String, val latency
 
 data class SignupResult(val accountId: String, val recoveryCode: String)
 
+/** What the server says about this account: may it see the Task tab, does it have a password. */
+data class AccountInfo(val task: Boolean, val hasPassword: Boolean)
+
 /** Talks to the proxy. The Wajo key never reaches this app. */
 object Api {
     private val baseUrl = BuildConfig.API_BASE_URL.trimEnd('/')
@@ -227,6 +230,36 @@ object Api {
     // These talk to Fo through the proxy. Nothing here invents a task: the list and
     // the transcripts are his real Fo conversations.
 
+    private fun getJson(path: String, token: String?): JSONObject {
+        val connection = (URL("$baseUrl$path").openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            setRequestProperty("Accept", "application/json")
+            if (token != null) setRequestProperty("Authorization", "Bearer $token")
+        }
+        return try {
+            val code = connection.responseCode
+            val stream = if (code in 200..299) connection.inputStream else (connection.errorStream ?: connection.inputStream)
+            val text = stream.bufferedReader().use(BufferedReader::readText)
+            if (code in 200..299) JSONObject(text) else throw HttpError(code, text)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    /**
+     * Whether this account may see the Task tab. The Task tab acts on the owner's own
+     * Fo account, so the server decides and the app never assumes.
+     */
+    fun taskAllowed(context: Context): ApiResult<AccountInfo> = guard {
+        val json = getJson("/api/me", TokenStore.access(context))
+        AccountInfo(
+            task = json.optBoolean("task", false),
+            hasPassword = json.optBoolean("hasPassword", true),
+        )
+    }
+
     private fun authed(context: Context, path: String, body: JSONObject, timeoutMs: Int = 70_000): JSONObject {
         val token = TokenStore.access(context)
             ?: throw HttpError(401, "{\"error\":{\"message\":\"You are signed out.\"}}")
@@ -291,10 +324,15 @@ object Api {
         TokenStore.clear(context)
     }
 
-    fun deleteAccount(context: Context, password: String): ApiResult<Unit> = guard {
+    fun deleteAccount(context: Context, password: String, confirm: String = ""): ApiResult<Unit> = guard {
         val token = TokenStore.access(context)
         if (token.isNullOrBlank()) throw IOException("not signed in")
-        post("/api/delete-account", JSONObject().put("password", password), token, readTimeoutMs = 30_000)
+        post(
+            "/api/delete-account",
+            JSONObject().put("password", password).put("confirm", confirm),
+            token,
+            readTimeoutMs = 30_000,
+        )
         TokenStore.clear(context)
     }
 }
