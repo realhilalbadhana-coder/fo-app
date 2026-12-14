@@ -54,13 +54,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
-/** The one-time code GitHub sign-in hands back through dax://auth?code=... */
-private val pendingGithubCode = mutableStateOf<String?>(null)
+/** The one-time code a browser sign-in hands back through dax://auth?p=...&code=... */
+private val pendingHandoff = mutableStateOf<Pair<String, String>?>(null)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        pendingGithubCode.value = githubCodeFrom(intent)
+        pendingHandoff.value = handoffFrom(intent)
         setContent {
             MaterialTheme {
                 Surface(modifier = Modifier.fillMaxSize()) { App() }
@@ -71,14 +71,16 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        val code = githubCodeFrom(intent)
-        if (code != null) pendingGithubCode.value = code
+        val handoff = handoffFrom(intent)
+        if (handoff != null) pendingHandoff.value = handoff
     }
 
-    private fun githubCodeFrom(intent: Intent?): String? {
+    private fun handoffFrom(intent: Intent?): Pair<String, String>? {
         val data = intent?.data ?: return null
         if (data.scheme != "dax" || data.host != "auth") return null
-        return data.getQueryParameter("code")?.takeIf { it.isNotBlank() }
+        val code = data.getQueryParameter("code")?.takeIf { it.isNotBlank() } ?: return null
+        val provider = data.getQueryParameter("p")?.lowercase() ?: "github"
+        return provider to code
     }
 }
 
@@ -93,15 +95,18 @@ private fun App() {
     var githubError by remember { mutableStateOf<String?>(null) }
 
     // A GitHub sign-in came back through the deep link: trade the code for a session.
-    LaunchedEffect(pendingGithubCode.value) {
-        val code = pendingGithubCode.value ?: return@LaunchedEffect
+    LaunchedEffect(pendingHandoff.value) {
+        val (provider, code) = pendingHandoff.value ?: return@LaunchedEffect
         githubBusy = true
         githubError = null
-        when (val result = withContext(Dispatchers.IO) { Api.githubExchange(context, code) }) {
+        val result = withContext(Dispatchers.IO) {
+            if (provider == "google") Api.googleExchange(context, code) else Api.githubExchange(context, code)
+        }
+        when (result) {
             is ApiResult.Ok -> signedIn = true
             is ApiResult.Failure -> githubError = result.message
         }
-        pendingGithubCode.value = null
+        pendingHandoff.value = null
         githubBusy = false
     }
 
@@ -205,7 +210,8 @@ private fun App() {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Api.githubStartUrl())))
                     },
                     onGoogle = {
-                        authError = "Google sign-in is not switched on yet."
+                        authError = null
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Api.googleStartUrl())))
                     },
                 )
             }
