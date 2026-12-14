@@ -57,6 +57,7 @@ fun HomeScreen(
     var section by remember { mutableStateOf<String?>(null) }
     var profile by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         run {
@@ -65,7 +66,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(Light.gradTop, Light.gradBottom),
+                            listOf(Light.gradTop, if (tab == 1) Light.taskGradBottom else Light.gradBottom),
                         ),
                     ),
             ) {
@@ -125,11 +126,28 @@ fun HomeScreen(
                         },
                         onPlus = onPickStart,
                         onVoice = onVoiceStart,
-                        placeholder = if (tab == 0) "Ask Asterion" else "Describe the task",
+                        onMore = if (tab == 0) ({ more = true }) else null,
+                        placeholder = if (tab == 0) "" else "Describe the task",
                         speakLabel = tab == 0,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                     Spacer(Modifier.height(20.dp))
+                }
+            }
+        }
+
+        if (more) {
+            Box(Modifier.fillMaxSize().clickable { more = false })
+            Box(Modifier.fillMaxSize().padding(end = 24.dp, bottom = 118.dp), contentAlignment = Alignment.BottomEnd) {
+                androidx.compose.material3.DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("Choose model", color = Light.ink, fontSize = 15.sp) },
+                        onClick = { more = false; picker = true },
+                    )
+                    androidx.compose.material3.DropdownMenuItem(
+                        text = { Text("New chat", color = Light.ink, fontSize = 15.sp) },
+                        onClick = { more = false; onStart() },
+                    )
                 }
             }
         }
