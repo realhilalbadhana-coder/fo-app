@@ -27,9 +27,10 @@ log = logging.getLogger("providers")
 class ProviderError(Exception):
     """Raised when every key failed. The message is safe to show a user."""
 
-    def __init__(self, message="Could not get an answer just now. Try again in a moment."):
+    def __init__(self, message="Could not get an answer just now. Try again in a moment.", reason="unknown"):
         super().__init__(message)
         self.message = message
+        self.reason = reason
 
 
 # Model ids exactly as NVIDIA names them. "auto" is ours, not a model.
@@ -186,7 +187,7 @@ def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, ti
             if error.code in RETRY_STATUSES:
                 RING.cool(index, last_reason)
                 continue
-            raise ProviderError()
+            raise ProviderError(reason=last_reason)
         except (urllib.error.URLError, TimeoutError, OSError):
             last_reason = "timeout"
             RING.cool(index, last_reason)
@@ -207,7 +208,7 @@ def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, ti
         RING.succeed(index)
         return text, model_id, index
     log.warning("all_keys_failed provider=%s reason=%s keys=%d", PROVIDER_NAME, last_reason, len(RING))
-    raise ProviderError()
+    raise ProviderError(reason=last_reason)
 
 
 # Vision: the ids that can actually read a picture. Tried in order, and the one
@@ -237,7 +238,8 @@ def chat_vision(messages, max_tokens=1024, temperature=0.2, timeout=None):
                 temperature=temperature,
                 timeout=timeout,
             )
-        except ProviderError:
+        except ProviderError as error:
+            log.warning("vision_model_failed model=%s reason=%s", candidate, getattr(error, "reason", "provider"))
             continue
         if text.strip():
             _vision_choice["id"] = used
