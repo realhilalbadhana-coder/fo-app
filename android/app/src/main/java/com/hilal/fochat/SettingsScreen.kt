@@ -30,6 +30,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +42,7 @@ import kotlinx.coroutines.withContext
  * confirm with our own field, never a stock dialog.
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, hasPassword: Boolean = true) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirming by remember { mutableStateOf(false) }
@@ -117,17 +118,26 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit) {
                     Text("Delete your account?", color = Light.heading, fontSize = 19.sp, fontWeight = FontWeight.Medium)
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "This cannot be undone. Type your password to confirm.",
+                        if (hasPassword) "This cannot be undone. Type your password to confirm."
+                        else "This cannot be undone. Type DELETE to confirm.",
                         color = Light.textSecondary,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
                     )
                     Spacer(Modifier.height(18.dp))
-                    Text("Password", color = Light.textSecondary, fontSize = 12.sp)
+                    Text(
+                        if (hasPassword) "Password" else "Confirmation",
+                        color = Light.textSecondary,
+                        fontSize = 12.sp,
+                    )
                     Spacer(Modifier.height(6.dp))
                     Box(Modifier.fillMaxWidth()) {
                         if (password.isEmpty()) {
-                            Text("Your password", color = Light.textSecondary, fontSize = 15.sp)
+                            Text(
+                                if (hasPassword) "Your password" else "DELETE",
+                                color = Light.textSecondary,
+                                fontSize = 15.sp,
+                            )
                         }
                         BasicTextField(
                             value = password,
@@ -136,8 +146,10 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit) {
                             enabled = !busy,
                             textStyle = TextStyle(color = Light.text, fontSize = 15.sp),
                             cursorBrush = SolidColor(Light.accent),
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            visualTransformation = if (hasPassword) PasswordVisualTransformation() else VisualTransformation.None,
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = if (hasPassword) KeyboardType.Password else KeyboardType.Text,
+                            ),
                             modifier = Modifier.fillMaxWidth(),
                         )
                     }
@@ -156,7 +168,13 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit) {
                                     if (busy || password.isBlank()) return@pressable
                                     busy = true
                                     scope.launch {
-                                        val result = withContext(Dispatchers.IO) { Api.deleteAccount(context, password) }
+                                        val result = withContext(Dispatchers.IO) {
+                                            if (hasPassword) {
+                                                Api.deleteAccount(context, password)
+                                            } else {
+                                                Api.deleteAccount(context, "", confirm = password.trim())
+                                            }
+                                        }
                                         busy = false
                                         when (result) {
                                             is ApiResult.Ok -> onSignedOut()
