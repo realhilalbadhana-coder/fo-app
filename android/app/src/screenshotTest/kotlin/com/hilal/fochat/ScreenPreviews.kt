@@ -150,31 +150,31 @@ fun DrawerLargeFont() {
 @Preview(name = "task-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Task320() {
-    TaskTabScreen()
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
 }
 
 @Preview(name = "task-360", widthDp = 360, heightDp = 740, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Task360() {
-    TaskTabScreen()
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
 }
 
 @Preview(name = "task-393", widthDp = 393, heightDp = 852, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Task393() {
-    TaskTabScreen()
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
 }
 
 @Preview(name = "task-430", widthDp = 430, heightDp = 932, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Task430() {
-    TaskTabScreen()
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
 }
 
 @Preview(name = "task-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
 @Composable
 fun TaskLargeFont() {
-    TaskTabScreen()
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
 }
 
 @Preview(name = "thread-jump", widthDp = 393, heightDp = 852, showBackground = true)
@@ -243,4 +243,15 @@ fun Picker393() {
     Box(Modifier.fillMaxSize().background(Color(0xFFEAF1FE))) {
         ModelPickerPanel(onPick = {}, onClose = {})
     }
+}
+
+private val sampleTaskConversations = listOf(
+    TaskConversation("preview-1", "Landlord email about the heater", "chat", "2026-12-14T08:10:00Z"),
+    TaskConversation("preview-2", "Move Friday's dentist appointment", "chat", "2026-12-13T17:40:00Z"),
+)
+
+@Preview(name = "task-confirm-393", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun TaskConfirmPreview() {
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
 }
