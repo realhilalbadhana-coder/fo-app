@@ -310,7 +310,7 @@ def ask_model(message_text, data, model_key, strict=False, prefix=""):
     body = (prefix + "\n" + message_text) if prefix else message_text
     messages.append({"role": "user", "content": body})
     try:
-        text, _model_id, _key_index = providers.chat(
+        text, _model_id, key_index = providers.chat(
             messages,
             model_key or "auto",
             max_tokens=MAX_ANSWER_TOKENS,
@@ -318,7 +318,7 @@ def ask_model(message_text, data, model_key, strict=False, prefix=""):
     except providers.ProviderError as error:
         bump("modelFailures")
         raise UpstreamError(502, "model_unavailable", error.message)
-    return text, "complete"
+    return text, "complete", key_index
 
 
 def ask_canary(message_text):
@@ -344,10 +344,11 @@ def ask_canary(message_text):
 def ask_engine(message_text, data, conversation_id, model_key, strict=False, prefix=""):
     """The one place that decides which engine answers: Fo (default) or our own models."""
     if CHAT_ENGINE == "nvidia":
-        text, status = ask_model(message_text, data, model_key, strict=strict, prefix=prefix)
-        return text, conversation_id, status
+        text, status, key_index = ask_model(message_text, data, model_key, strict=strict, prefix=prefix)
+        return text, conversation_id, status, key_index
     prompt = build_prompt(message_text, data, strict=strict)
-    return ask_fo((prefix + "\n" + prompt) if prefix else prompt, conversation_id)
+    answer, conversation, state = ask_fo((prefix + "\n" + prompt) if prefix else prompt, conversation_id)
+    return answer, conversation, state, None
 
 
 def _turn_recorded(conversation_id, message, answer):
@@ -1071,7 +1072,7 @@ class Handler(BaseHTTPRequestHandler):
 
         t_upstream = time.monotonic()
         model_key = str(body.get("model") or "auto").strip().lower()
-        answer, conversation_id, status = ask_engine(message_text, data, conversation_id, model_key)
+        answer, conversation_id, status, key_index = ask_engine(message_text, data, conversation_id, model_key)
         upstream_ms = int((time.monotonic() - t_upstream) * 1000)
         t_guard = time.monotonic()
         codes = evaluate(answer, data, message_text, context_text)
@@ -1082,7 +1083,7 @@ class Handler(BaseHTTPRequestHandler):
             if set(codes) - {"other_account_fact", "protected_term"}:
                 bump("patternHits")
             bump("rewrites")
-            rewritten, conversation_id, status = ask_engine(
+            rewritten, conversation_id, status, key_index = ask_engine(
                 message_text,
                 data,
                 conversation_id,
@@ -1129,6 +1130,7 @@ class Handler(BaseHTTPRequestHandler):
                 "status": status,
                 "guarded": guarded,
                 "model": model_key,
+                "keyIndex": key_index,
             },
         )
         self._log("POST", "/api/chat", 200, started)
