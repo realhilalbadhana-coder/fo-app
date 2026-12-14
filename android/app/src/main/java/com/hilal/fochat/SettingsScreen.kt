@@ -24,6 +24,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -38,8 +40,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Settings in the light language: sign out, and delete account as an inline
- * confirm with our own field, never a stock dialog.
+ * Settings in the light language: who you are signed in as, sign out, and delete account
+ * as an inline confirm with our own field, never a stock dialog.
  */
 @Composable
 fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, hasPassword: Boolean = true) {
@@ -49,74 +51,96 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, hasPassword: Boo
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    val email = remember { runCatching { TokenStore.email(context) }.getOrNull().orEmpty() }
+    val version = BuildConfig.VERSION_NAME
 
-    LightPage {
+    Box(Modifier.fillMaxSize()) {
+        LightPageBackground()
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButtonTint(AIcons.back, "Back", onClick = onBack)
-                Text("Settings", color = Light.text, fontSize = 17.sp, modifier = Modifier.padding(start = 4.dp))
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButtonTint(AIcons.back, "Back", Light.ink, 24, onClick = onBack)
+                Spacer(Modifier.width(6.dp))
+                Text("Settings", color = Light.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium)
             }
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(26.dp))
 
-            Row(
-                modifier = Modifier
+            Text("Account", color = Light.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+            Spacer(Modifier.height(8.dp))
+            Column(
+                Modifier
                     .fillMaxWidth()
-                    .pressable {
-                        if (busy) return@pressable
-                        busy = true
-                        scope.launch {
-                            withContext(Dispatchers.IO) { Api.signOutEverywhere(context) }
-                            busy = false
-                            onSignedOut()
+                    .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Light.white),
+            ) {
+                Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp)) {
+                    Text("Signed in as", color = Light.inkSoft, fontSize = 13.sp)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = email.ifBlank { "This device" },
+                        color = Light.ink,
+                        fontSize = 17.sp,
+                    )
+                }
+                Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(1.dp).background(Light.hairline))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pressable {
+                            if (busy) return@pressable
+                            busy = true
+                            scope.launch {
+                                withContext(Dispatchers.IO) { Api.signOutEverywhere(context) }
+                                busy = false
+                                onSignedOut()
+                            }
                         }
-                    }
-                    .padding(horizontal = 26.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Sign out", color = Light.text, fontSize = 17.sp)
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(if (busy) "Signing out…" else "Sign out", color = Light.ink, fontSize = 17.sp)
+                }
             }
 
-            Row(
-                modifier = Modifier
+            Spacer(Modifier.height(26.dp))
+            Text("Your data", color = Light.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+            Spacer(Modifier.height(8.dp))
+            Column(
+                Modifier
                     .fillMaxWidth()
-                    .pressable {
-                        error = null
-                        password = ""
-                        confirming = true
-                    }
-                    .padding(horizontal = 26.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Light.white),
             ) {
-                Text("Delete account", color = Light.text, fontSize = 17.sp)
-            }
-
-            if (!confirming) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .pressable {
+                            error = null
+                            password = ""
+                            confirming = true
+                        }
+                        .padding(horizontal = 22.dp, vertical = 18.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Delete account", color = Light.danger, fontSize = 17.sp)
+                }
                 Text(
                     "Deleting wipes your account, your chat memory and everything stored about you. It cannot be undone.",
-                    color = Light.textSecondary,
+                    color = Light.inkSoft,
                     fontSize = 13.sp,
                     lineHeight = 19.sp,
-                    modifier = Modifier.padding(horizontal = 26.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 22.dp).padding(bottom = 18.dp),
                 )
-            } else {
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 8.dp)
-                        .fillMaxWidth()
-                        .background(Light.white, RoundedCornerShape(22.dp))
-                        .padding(horizontal = 20.dp, vertical = 20.dp),
-                ) {
-                    Text("Delete your account?", color = Light.heading, fontSize = 19.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(8.dp))
+                if (confirming) {
+                    Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(1.dp).background(Light.hairline))
+                    Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp)) {
                     Text(
                         if (hasPassword) "This cannot be undone. Type your password to confirm."
                         else "This cannot be undone. Type DELETE to confirm.",
@@ -206,7 +230,15 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, hasPassword: Boo
                     }
                 }
             }
-            Spacer(Modifier.height(30.dp))
+            }
+            Spacer(Modifier.height(28.dp))
+            Text(
+                "Asterion " + version,
+                color = Light.inkSoft,
+                fontSize = 13.sp,
+                modifier = Modifier.fillMaxWidth().padding(bottom = 26.dp),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
         }
     }
 }
