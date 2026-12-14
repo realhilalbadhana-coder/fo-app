@@ -8,7 +8,7 @@ package com.hilal.fochat
  */
 object Copy {
     const val wordmark = "ENLAZ"
-    const val heading = "Log in the account"
+    const val heading = "Welcome back"
     const val subhead =
         "Build your career through what you actually do not just where you studied. " +
             "Share work, ask anonymously, track applications with full visibility."
