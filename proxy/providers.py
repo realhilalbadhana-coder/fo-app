@@ -216,9 +216,8 @@ def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, ti
 VISION_MODELS = tuple(
     m.strip() for m in os.environ.get("NVIDIA_VISION_MODELS", "").split(",") if m.strip()
 ) or (
-    "nvidia/nemotron-nano-12b-v2-vl",
-    "meta/llama-3.2-11b-vision-instruct",
-    "meta/llama-3.2-90b-vision-instruct",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
 )
 _vision_choice = {"id": None}
 
