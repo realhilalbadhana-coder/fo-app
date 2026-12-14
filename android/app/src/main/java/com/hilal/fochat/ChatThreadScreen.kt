@@ -116,6 +116,9 @@ fun ChatThreadScreen(
     onAttach: (() -> Unit)? = null,
     pendingImage: androidx.compose.ui.graphics.ImageBitmap? = null,
     onClearImage: () -> Unit = {},
+    onCopy: (String) -> Unit = {},
+    onRetry: () -> Unit = {},
+    onNewChat: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -152,7 +155,12 @@ fun ChatThreadScreen(
                         verticalArrangement = Arrangement.spacedBy(22.dp),
                     ) {
                         itemsIndexed(messages, key = { _, m -> m.id }) { index, message ->
-                            ThreadTurn(message, isLast = index == messages.lastIndex && !thinking)
+                            ThreadTurn(
+                                message,
+                                isLast = index == messages.lastIndex && !thinking,
+                                onCopy = onCopy,
+                                onRetry = onRetry,
+                            )
                         }
                         if (thinking) {
                             item(key = "thinking") {
@@ -233,7 +241,7 @@ fun ChatThreadScreen(
                 }
                 Spacer(Modifier.height(22.dp))
             }
-            ThreadTopBar(onBack = onBack, onModel = { picker = true })
+            ThreadTopBar(onBack = onBack, onModel = { picker = true }, onNewChat = onNewChat)
             if (picker) {
                 Box(
                     Modifier
@@ -248,7 +256,12 @@ fun ChatThreadScreen(
 }
 
 @Composable
-private fun ThreadTurn(message: ThreadMessage, isLast: Boolean = false) {
+private fun ThreadTurn(
+    message: ThreadMessage,
+    isLast: Boolean = false,
+    onCopy: (String) -> Unit = {},
+    onRetry: () -> Unit = {},
+) {
     if (message.fromUser) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Column(
@@ -289,14 +302,10 @@ private fun ThreadTurn(message: ThreadMessage, isLast: Boolean = false) {
         )
         Spacer(Modifier.height(12.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButtonTint(AIcons.thumbUp, "Good answer", Light.textSecondary, 20)
-            IconButtonTint(AIcons.thumbDown, "Bad answer", Light.textSecondary, 20)
-            IconButtonTint(AIcons.retry, "Try again", Light.textSecondary, 20)
-            IconButtonTint(AIcons.share, "Share", Light.textSecondary, 20)
-            IconButtonTint(AIcons.copy, "Copy", Light.textSecondary, 20)
-            IconButtonTint(AIcons.more, "More", Light.textSecondary, 20)
-            Spacer(Modifier.weight(1f))
-            IconButtonTint(AIcons.speaker, "Read aloud", Light.textSecondary, 20)
+            IconButtonTint(AIcons.copy, "Copy", Light.textSecondary, 20, onClick = { onCopy(message.text) })
+            if (isLast) {
+                IconButtonTint(AIcons.retry, "Try again", Light.textSecondary, 20, onClick = onRetry)
+            }
         }
         if (isLast) {
             Spacer(Modifier.height(6.dp))
@@ -359,6 +368,20 @@ fun ChatSession(
         }
     }
 
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    fun copyText(text: String) {
+        clipboard.setText(androidx.compose.ui.text.AnnotatedString(text))
+    }
+
+    fun newChat() {
+        if (thinking) return
+        messages = emptyList()
+        conversationId = null
+        draft = ""
+        pendingImage = null
+        pendingPayload = null
+    }
+
     fun send() {
         val picture = pendingImage
         val payload = pendingPayload
@@ -402,5 +425,17 @@ fun ChatSession(
         onAttach = { picker.launch("image/*") },
         pendingImage = pendingImage,
         onClearImage = { pendingImage = null; pendingPayload = null },
+        onCopy = { copyText(it) },
+        onRetry = {
+            val lastQuestion = messages.lastOrNull { it.fromUser }
+            if (!thinking && lastQuestion != null) {
+                messages = messages.dropLastWhile { !it.fromUser }
+                draft = lastQuestion.text
+                pendingImage = lastQuestion.image
+                pendingPayload = null
+                send()
+            }
+        },
+        onNewChat = { newChat() },
     )
 }
