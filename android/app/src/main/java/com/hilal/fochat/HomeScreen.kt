@@ -39,6 +39,7 @@ fun HomeScreen(
     onSignedOut: () -> Unit = {},
     taskEnabled: Boolean = false,
     hasPassword: Boolean = true,
+    onVoiceStart: () -> Unit = {},
 ) {
     var tab by remember { mutableStateOf(0) }
     var drawer by remember { mutableStateOf(false) }
@@ -81,10 +82,12 @@ fun HomeScreen(
                     )
                     Spacer(Modifier.weight(1f))
                     if (taskEnabled) {
-                        Segmented(activeIndex = 0, onSelect = { tab = it })
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Segmented(activeIndex = 0, onSelect = { tab = it })
+                        }
                     }
                     Spacer(Modifier.height(14.dp))
-                    InputBar(onClick = onStart)
+                    InputBar(onClick = onStart, onVoice = onVoiceStart)
                     Spacer(Modifier.height(24.dp))
                 }
             }
