@@ -1,6 +1,7 @@
 package com.hilal.fochat
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.IOException
@@ -12,6 +13,14 @@ sealed class ApiResult<out T> {
     data class Ok<T>(val value: T) : ApiResult<T>()
     data class Failure(val message: String, val signedOut: Boolean = false) : ApiResult<Nothing>()
 }
+
+data class TaskConversation(val id: String, val title: String, val channel: String, val startedAt: String)
+
+data class TaskTurn(val role: String, val text: String)
+
+data class TaskReply(val status: String, val reply: String, val progress: String, val conversationId: String)
+
+data class TaskCall(val url: String, val expiresInMinutes: Int)
 
 data class ChatReply(val answer: String, val conversationId: String, val latencyMs: Int)
 
@@ -198,6 +207,66 @@ object Api {
         return ApiResult.Ok(
             ChatReply(answer, first.optString("conversationId"), first.optInt("latencyMs")),
         )
+    }
+
+    // ---------------------------------------------------------------- task tab
+    // These talk to Fo through the proxy. Nothing here invents a task: the list and
+    // the transcripts are his real Fo conversations.
+
+    private fun authed(context: Context, path: String, body: JSONObject, timeoutMs: Int = 70_000): JSONObject {
+        val token = TokenStore.access(context)
+            ?: throw HttpError(401, "{\"error\":{\"message\":\"You are signed out.\"}}")
+        return post(path, body, token, timeoutMs)
+    }
+
+    fun taskConversations(context: Context): ApiResult<List<TaskConversation>> = guard {
+        val json = authed(context, "/api/task/conversations", JSONObject())
+        val array = json.optJSONArray("conversations") ?: JSONArray()
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            TaskConversation(
+                id = item.optString("id"),
+                title = item.optString("title"),
+                channel = item.optString("channel"),
+                startedAt = item.optString("startedAt"),
+            )
+        }.filter { it.id.isNotBlank() }
+    }
+
+    fun taskTranscript(context: Context, conversationId: String): ApiResult<List<TaskTurn>> = guard {
+        val json = authed(context, "/api/task/conversation", JSONObject().put("id", conversationId))
+        val array = json.optJSONArray("turns") ?: JSONArray()
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            TaskTurn(role = item.optString("role"), text = item.optString("text"))
+        }.filter { it.text.isNotBlank() }
+    }
+
+    fun taskSend(context: Context, message: String, conversationId: String?): ApiResult<TaskReply> = guard {
+        val body = JSONObject().put("message", message)
+        if (!conversationId.isNullOrBlank()) body.put("conversationId", conversationId)
+        val json = authed(context, "/api/task/send", body, timeoutMs = 75_000)
+        TaskReply(
+            status = json.optString("status", "complete"),
+            reply = json.optString("reply"),
+            progress = json.optString("progress"),
+            conversationId = json.optString("conversationId"),
+        )
+    }
+
+    fun taskReply(context: Context, conversationId: String): ApiResult<TaskReply> = guard {
+        val json = authed(context, "/api/task/reply", JSONObject().put("conversationId", conversationId), timeoutMs = 70_000)
+        TaskReply(
+            status = json.optString("status", "complete"),
+            reply = json.optString("reply"),
+            progress = json.optString("progress"),
+            conversationId = json.optString("conversationId"),
+        )
+    }
+
+    fun taskCall(context: Context): ApiResult<TaskCall> = guard {
+        val json = authed(context, "/api/task/call", JSONObject())
+        TaskCall(url = json.optString("url"), expiresInMinutes = json.optInt("expiresInMinutes", 10))
     }
 
     fun signOutEverywhere(context: Context): ApiResult<Unit> = guard {
