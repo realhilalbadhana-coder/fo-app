@@ -17,6 +17,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +37,7 @@ import androidx.annotation.DrawableRes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 
 /** The plus sheet over a dimmed home. Top corners 28dp, two tiles then four rows. */
 @Composable
@@ -33,9 +45,17 @@ fun PlusSheetScreen() {
     Box(Modifier.fillMaxSize()) {
         HomeScreen()
         Box(Modifier.fillMaxSize().background(Color(0x33000000)))
+        var dragY by remember { mutableFloatStateOf(0f) }
+        val settledY by animateFloatAsState(dragY, spring(dampingRatio = 0.7f, stiffness = 500f), label = "sheet")
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                .offset { IntOffset(0, settledY.roundToInt()) }
+                .draggable(
+                    orientation = Orientation.Vertical,
+                    state = rememberDraggableState { delta -> dragY = (dragY + delta).coerceAtLeast(0f) },
+                    onDragStopped = { dragY = 0f },
+                )
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Light.white)
@@ -73,7 +93,8 @@ private fun SheetTile(label: String, @DrawableRes icon: Int, modifier: Modifier 
         modifier = modifier
             .height(104.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(Light.tile),
+            .background(Light.tile)
+            .pressable(onClick = {}),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
@@ -88,6 +109,7 @@ private fun SheetRow(@DrawableRes icon: Int, title: String, subtitle: String, sh
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .pressable(onClick = {})
             .padding(horizontal = 24.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
