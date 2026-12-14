@@ -52,6 +52,7 @@ MAX_ANSWER_TOKENS = int(os.environ.get("MAX_ANSWER_TOKENS", "1400"))
 POLL_WAIT_S = 30
 MAX_MESSAGE_CHARS = 8000
 MIN_PASSWORD_CHARS = 8
+MAX_IMAGE_CHARS = int(os.environ.get("MAX_IMAGE_CHARS", "6000000"))
 
 # The Task tab acts on the owner's own Fo account with a key we hold server side,
 # so it is not a per-user feature. Only the accounts named here may reach it.
@@ -358,7 +359,7 @@ def ask_fo(message, conversation_id):
     )
 
 
-def ask_model(message_text, data, model_key, strict=False, prefix=""):
+def ask_model(message_text, data, model_key, strict=False, prefix="", image=None):
     """One turn on our own model provider, with this account's own history and the same prefix."""
     if providers is None or len(providers.RING) == 0:
         raise UpstreamError(503, "chat_unconfigured", "Chat is not set up on this server yet.")
@@ -369,6 +370,21 @@ def ask_model(message_text, data, model_key, strict=False, prefix=""):
         role = "assistant" if turn.get("role") == "assistant" else "user"
         messages.append({"role": role, "content": str(turn.get("text") or "")[:2000]})
     body = (prefix + "\n" + message_text) if prefix else message_text
+    if image:
+        # A picture goes to a model that can actually see it, with the words beside it.
+        messages.append({"role": "user", "content": [
+            {"type": "text", "text": body},
+            {"type": "image_url", "image_url": {"url": image}},
+        ]})
+        try:
+            text, _model_id, key_index = providers.chat_vision(
+                messages,
+                max_tokens=MAX_ANSWER_TOKENS,
+            )
+        except providers.ProviderError as error:
+            bump("modelFailures")
+            raise UpstreamError(502, "model_unavailable", error.message)
+        return text, "complete", key_index
     messages.append({"role": "user", "content": body})
     try:
         text, _model_id, key_index = providers.chat(
@@ -402,10 +418,12 @@ def ask_canary(message_text):
     return ask_fo(build_prompt(message_text, {}, strict=True), None)
 
 
-def ask_engine(message_text, data, conversation_id, model_key, strict=False, prefix=""):
+def ask_engine(message_text, data, conversation_id, model_key, strict=False, prefix="", image=None):
     """The one place that decides which engine answers: Fo (default) or our own models."""
     if CHAT_ENGINE == "nvidia":
-        text, status, key_index = ask_model(message_text, data, model_key, strict=strict, prefix=prefix)
+        text, status, key_index = ask_model(
+            message_text, data, model_key, strict=strict, prefix=prefix, image=image
+        )
         return text, conversation_id, status, key_index
     prompt = build_prompt(message_text, data, strict=strict)
     answer, conversation, state = ask_fo((prefix + "\n" + prompt) if prefix else prompt, conversation_id)
@@ -1237,8 +1255,17 @@ class Handler(BaseHTTPRequestHandler):
             bump("rateLimited")
             raise UpstreamError(429, "rate_limited", "Too many messages from this connection. Wait a moment.")
 
+        image = body.get("image")
+        if image is not None:
+            if not isinstance(image, str) or not image.startswith("data:image/"):
+                raise UpstreamError(400, "bad_image", "Send the picture as a data:image/... value.")
+            if len(image) > MAX_IMAGE_CHARS:
+                raise UpstreamError(400, "image_too_large", "That picture is too large. Keep it under about 4 MB.")
         if not isinstance(message, str) or not message.strip():
-            raise UpstreamError(400, "empty_message", "message is required.")
+            if image:
+                message = "What is in this picture?"
+            else:
+                raise UpstreamError(400, "empty_message", "message is required.")
         if len(message) > MAX_MESSAGE_CHARS:
             raise UpstreamError(400, "message_too_long", "message is longer than %d characters." % MAX_MESSAGE_CHARS)
 
@@ -1255,7 +1282,9 @@ class Handler(BaseHTTPRequestHandler):
 
         t_upstream = time.monotonic()
         model_key = str(body.get("model") or "auto").strip().lower()
-        answer, conversation_id, status, key_index = ask_engine(message_text, data, conversation_id, model_key)
+        answer, conversation_id, status, key_index = ask_engine(
+            message_text, data, conversation_id, model_key, image=image
+        )
         upstream_ms = int((time.monotonic() - t_upstream) * 1000)
         t_guard = time.monotonic()
         codes = evaluate(answer, data, message_text, context_text)
@@ -1273,6 +1302,7 @@ class Handler(BaseHTTPRequestHandler):
                 model_key,
                 strict=True,
                 prefix=REWRITE_INSTRUCTION,
+                image=image,
             )
             codes_after = evaluate(rewritten, data, message_text, context_text)
             if codes_after:
