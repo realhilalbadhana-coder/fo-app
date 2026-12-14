@@ -43,6 +43,11 @@ object AIcons {
     @DrawableRes val arrowDown = R.drawable.ic_a_arrow_down
     @DrawableRes val bulb = R.drawable.ic_a_bulb
     @DrawableRes val pin = R.drawable.ic_a_pin
+    @DrawableRes val pencilDotted = R.drawable.ic_a_pencil_dotted
+    @DrawableRes val filter = R.drawable.ic_a_filter
+    @DrawableRes val back = R.drawable.ic_a_back
+    @DrawableRes val arrowUp = R.drawable.ic_a_arrow_up
+    @DrawableRes val retry = R.drawable.ic_a_retry
 }
 
 @Composable
