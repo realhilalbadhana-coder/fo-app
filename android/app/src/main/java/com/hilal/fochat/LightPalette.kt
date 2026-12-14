@@ -36,4 +36,5 @@ object Light {
     val chipBlue = Color(0xFFD3E7FB)
     val card = Color(0xFFFFFFFF)
     val bubbleGrey = Color(0xFFEFEFF1)
+    val danger = Color(0xFFB3261E)
 }
