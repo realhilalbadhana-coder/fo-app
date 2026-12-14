@@ -113,7 +113,7 @@ private fun App() {
                 signedIn = true
             },
         )
-        signedIn && !showChat -> HomeScreen(onStart = { showChat = true })
+        signedIn && !showChat -> FadeIn { HomeScreen(onStart = { showChat = true }) }
         signedIn -> ChatScreen(onSignedOut = { signedIn = false; showChat = false })
         else -> {
             var authBusy by remember { mutableStateOf(false) }
