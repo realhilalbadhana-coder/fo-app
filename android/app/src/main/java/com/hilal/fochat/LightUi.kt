@@ -104,6 +104,7 @@ fun TopBar(
     onMenu: () -> Unit = {},
     onAvatar: () -> Unit = {},
     onModel: (() -> Unit)? = null,
+    onNewChat: () -> Unit = {},
 ) {
     Row(
         modifier = Modifier
@@ -145,8 +146,7 @@ fun TopBar(
                 }
             }
         }
-        IconButtonTint(AIcons.pencilDotted, "New chat")
-        IconButtonTint(AIcons.more, "More")
+        IconButtonTint(AIcons.pencilDotted, "New chat", onClick = onNewChat)
         if (trailingAvatar) {
             Box(
                 modifier = Modifier
@@ -425,6 +425,7 @@ fun ThreadTopBar(
     modelName: String = ModelChoice.label,
     onBack: () -> Unit = {},
     onModel: (() -> Unit)? = null,
+    onNewChat: () -> Unit = {},
 ) {
     Box(
         modifier = Modifier
@@ -463,8 +464,7 @@ fun ThreadTopBar(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButtonTint(AIcons.pencilDotted, "New chat", Light.text, 22)
-            IconButtonTint(AIcons.more, "More", Light.text, 22)
+            IconButtonTint(AIcons.pencilDotted, "New chat", Light.text, 22, onClick = onNewChat)
         }
     }
 }
