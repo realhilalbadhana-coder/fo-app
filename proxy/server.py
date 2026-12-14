@@ -917,6 +917,21 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/key-selftest":
                 self._key_selftest(started)
                 return
+            if path == "/api/task/conversations" or path == "/api/task/conversation":
+                account_id, _record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                if path == "/api/task/conversations":
+                    self._send(200, {"conversations": fo_conversations()})
+                else:
+                    body = self._read_json()
+                    conversation_id = str(body.get("id") or "").strip()
+                    if not conversation_id:
+                        raise UpstreamError(400, "bad_request", "id is required.")
+                    self._send(200, {"turns": fo_transcript(conversation_id)})
+                self._log("POST", path, 200, started)
+                return
             if path == "/api/task/call":
                 account_id, _record = self._require_account()
                 if not account_id:
