@@ -175,7 +175,10 @@ fun IconButtonTint(@DrawableRes icon: Int, label: String, tint: Color = Light.te
 fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
     val tap = rememberTapHaptic()
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .background(Light.tile)
+            .padding(4.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -184,7 +187,6 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
             Box(
                 modifier = Modifier
                     .pressable { tap(); onSelect(index) }
-                    .padding(horizontal = 2.dp)
                     .then(
                         if (active) {
                             Modifier
@@ -194,7 +196,7 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
                             Modifier
                         },
                     )
-                    .padding(horizontal = 18.dp, vertical = 8.dp),
+                    .padding(horizontal = 22.dp, vertical = 9.dp),
             ) {
                 Text(
                     label,
@@ -207,11 +209,17 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
     }
 }
 
-/** The floating input capsule: one tap target that opens the thread. */
+/**
+ * The floating input capsule: plus (only when it has a real action), the placeholder,
+ * the mic and the blue voice circle. A control is drawn only when its handler is set,
+ * so nothing here is ever a button that does nothing.
+ */
 @Composable
 fun InputBar(
     placeholder: String = "Ask Asterion",
     onClick: () -> Unit = {},
+    onPlus: (() -> Unit)? = null,
+    onVoice: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val tap = rememberTapHaptic()
@@ -229,15 +237,32 @@ fun InputBar(
             .padding(start = 8.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onPlus != null) {
+            IconButtonTint(AIcons.plus, "Add", onClick = onPlus)
+        }
         Text(
             placeholder,
             color = Light.textSecondary,
             fontSize = 17.sp,
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 18.dp),
+                .padding(start = if (onPlus != null) 6.dp else 18.dp),
         )
-        Spacer(Modifier.width(18.dp))
+        if (onVoice != null) {
+            IconButtonTint(AIcons.mic, "Voice input", onClick = onVoice)
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Light.accentTint)
+                    .pressable { onVoice() },
+                contentAlignment = Alignment.Center,
+            ) {
+                AIcon(AIcons.waveform, contentDescription = "Voice", tint = Light.accent, size = 22.dp)
+            }
+        } else {
+            Spacer(Modifier.width(18.dp))
+        }
     }
 }
 
@@ -330,11 +355,19 @@ fun InputField(
     placeholder: String = "Ask Asterion",
     onSend: () -> Unit = {},
     enabled: Boolean = true,
+    startVoice: Boolean = false,
+    onVoiceHandled: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val tap = rememberTapHaptic()
     val dictate = rememberDictation { spoken ->
         onValueChange(if (value.isBlank()) spoken else value.trimEnd() + " " + spoken)
+    }
+    LaunchedEffect(startVoice) {
+        if (startVoice) {
+            dictate()
+            onVoiceHandled()
+        }
     }
     Row(
         modifier = modifier
