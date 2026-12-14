@@ -29,6 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.rememberUpdatedState
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -201,12 +207,11 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
     }
 }
 
-/** The floating input capsule: plus, placeholder, mic, blue waveform button. */
+/** The floating input capsule: one tap target that opens the thread. */
 @Composable
 fun InputBar(
     placeholder: String = "Ask Asterion",
     onClick: () -> Unit = {},
-    onPlus: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val tap = rememberTapHaptic()
@@ -224,36 +229,15 @@ fun InputBar(
             .padding(start = 8.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            IconButtonTint(AIcons.plus, "Add", onClick = onPlus)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-9).dp, y = 9.dp)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(Light.accent),
-            )
-        }
         Text(
             placeholder,
             color = Light.textSecondary,
             fontSize = 17.sp,
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 6.dp),
+                .padding(start = 18.dp),
         )
-        IconButtonTint(AIcons.mic, "Voice input")
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(Light.accentTint),
-            contentAlignment = Alignment.Center,
-        ) {
-            AIcon(AIcons.waveform, contentDescription = "Live", tint = Light.accent, size = 22.dp)
-        }
-        Spacer(Modifier.width(2.dp))
+        Spacer(Modifier.width(18.dp))
     }
 }
 
@@ -318,18 +302,40 @@ fun rememberTapHaptic(): () -> Unit {
     }
 }
 
-/** The same capsule, but a real text field: plus, draft, then send or voice buttons. */
+/** Real dictation: the phone's own speech input listens and hands back one line of text. */
+@Composable
+fun rememberDictation(onText: (String) -> Unit): () -> Unit {
+    val latest = rememberUpdatedState(onText)
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == android.app.Activity.RESULT_OK) {
+            val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+            if (!spoken.isNullOrBlank()) latest.value(spoken)
+        }
+    }
+    return {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak now")
+        }
+        runCatching { launcher.launch(intent) }
+        Unit
+    }
+}
+
+/** The same capsule, but a real text field: draft, then dictate or send. */
 @Composable
 fun InputField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String = "Ask Asterion",
     onSend: () -> Unit = {},
-    onPlus: () -> Unit = {},
     enabled: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val tap = rememberTapHaptic()
+    val dictate = rememberDictation { spoken ->
+        onValueChange(if (value.isBlank()) spoken else value.trimEnd() + " " + spoken)
+    }
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -340,21 +346,10 @@ fun InputField(
             .padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(contentAlignment = Alignment.Center) {
-            IconButtonTint(AIcons.plus, "Add", onClick = onPlus)
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-9).dp, y = 9.dp)
-                    .size(6.dp)
-                    .clip(CircleShape)
-                    .background(Light.accent),
-            )
-        }
         Box(
             Modifier
                 .weight(1f)
-                .padding(start = 6.dp, end = 6.dp),
+                .padding(start = 16.dp, end = 6.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             if (value.isEmpty()) {
@@ -370,16 +365,7 @@ fun InputField(
             )
         }
         if (value.isBlank()) {
-            IconButtonTint(AIcons.mic, "Voice input")
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(Light.accentTint),
-                contentAlignment = Alignment.Center,
-            ) {
-                AIcon(AIcons.waveform, contentDescription = "Live", tint = Light.accent, size = 22.dp)
-            }
+            IconButtonTint(AIcons.mic, "Voice input", onClick = dictate)
         } else {
             Box(
                 modifier = Modifier
