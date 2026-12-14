@@ -164,8 +164,8 @@ object Api {
         }
     }
 
-    fun chat(context: Context, message: String, conversationId: String?): ApiResult<ChatReply> {
-        val body = JSONObject().put("message", message)
+    fun chat(context: Context, message: String, conversationId: String?, model: String = "auto"): ApiResult<ChatReply> {
+        val body = JSONObject().put("message", message).put("model", model)
         if (conversationId != null) body.put("conversationId", conversationId)
         var token = TokenStore.access(context)
         if (token.isNullOrBlank()) {
