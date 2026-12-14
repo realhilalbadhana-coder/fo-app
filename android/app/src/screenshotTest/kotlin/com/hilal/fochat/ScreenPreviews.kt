@@ -140,3 +140,33 @@ fun Drawer430() {
 fun DrawerLargeFont() {
     DrawerScreen()
 }
+
+@Preview(name = "task-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Task320() {
+    TaskTabScreen()
+}
+
+@Preview(name = "task-360", widthDp = 360, heightDp = 740, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Task360() {
+    TaskTabScreen()
+}
+
+@Preview(name = "task-393", widthDp = 393, heightDp = 852, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Task393() {
+    TaskTabScreen()
+}
+
+@Preview(name = "task-430", widthDp = 430, heightDp = 932, fontScale = 1.0f, showBackground = true)
+@Composable
+fun Task430() {
+    TaskTabScreen()
+}
+
+@Preview(name = "task-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
+@Composable
+fun TaskLargeFont() {
+    TaskTabScreen()
+}
