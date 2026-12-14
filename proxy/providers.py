@@ -36,10 +36,10 @@ class ProviderError(Exception):
 MODELS = {
     "auto": {"id": None, "label": "Auto"},
     "nemotron-3-ultra": {"id": "nvidia/nemotron-3-ultra-550b-a55b", "label": "Nemotron 3 Ultra"},
-    "mistral-large": {"id": "mistralai/mistral-large-4-1t-a52b", "label": "Mistral Large"},
+    "flash": {"id": "thinkingmachines/inkling-2-mini", "label": "Flash"},
 }
-DEFAULT_MODEL = "nemotron-3-ultra"
-AUTO_FALLBACK = "nemotron-3-ultra"
+DEFAULT_MODEL = "flash"
+AUTO_FALLBACK = "flash"
 
 
 def model_choices():
@@ -58,16 +58,22 @@ def resolve_model(requested, message=""):
 
 
 def pick_auto(message=""):
-    """Cheap, deterministic routing. No extra call, no provider name shown."""
+    """Cheap, deterministic routing. No extra call, no provider name shown.
+
+    Short everyday questions go to Flash, which answers in about a second. Long
+    messages, code and anything that reads like reasoning go to Nemotron 3 Ultra.
+    """
     text = (message or "").strip()
     words = len(text.split())
-    code_markers = ("```", "def ", "class ", "function", "SELECT ", "{", "};", "import ")
+    code_markers = ("```", "def ", "class ", "function", "SELECT ", "{", "};", "import ", "==")
+    reasoning_markers = ("why ", "prove", "derive", "step by step", "compare", "analyse", "analyze", "plan ")
+    lowered = text.lower()
     if any(marker in text for marker in code_markers) and words > 6:
         return "nemotron-3-ultra"
-    if words > 220:
+    if words > 90:
         return "nemotron-3-ultra"
-    if words <= 12 and not any(ch.isdigit() for ch in text):
-        return "mistral-large"
+    if any(marker in lowered for marker in reasoning_markers) and words > 18:
+        return "nemotron-3-ultra"
     return AUTO_FALLBACK
 
 
