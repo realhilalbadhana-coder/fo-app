@@ -222,9 +222,7 @@ fun Profile393() {
 @Preview(name = "picker-393", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun Picker393() {
-    Box(Modifier.fillMaxSize().background(Color(0xFFEAF1FE))) {
-        ModelPickerPanel(onPick = {}, onClose = {})
-    }
+    HomeScreen(taskEnabled = true, greetingName = "Hilal", startWithPicker = true)
 }
 
 private val sampleTaskConversations = listOf(
