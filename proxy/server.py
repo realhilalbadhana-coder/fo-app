@@ -10,6 +10,7 @@ What this never logs: message text, answers, phone numbers, tokens, passwords,
 conversation ids, request or response bodies, upstream error bodies.
 """
 
+import hashlib
 import hmac
 import json
 import os
@@ -142,7 +143,7 @@ COUNTERS = {
     "lockedOut": 0,
 }
 COUNTER_LOCK = threading.Lock()
-CANARY_AGG = {"cycles": 0, "accountsChecked": 0, "failures": 0, "lastRunAt": ""}
+CANARY_AGG = {"cycles": 0, "accountsChecked": 0, "failures": 0, "lastRunAt": "", "lastFail": None}
 
 
 def bump(name, amount=1):
@@ -413,6 +414,21 @@ def evaluate(answer, data, message_text, context_text):
 
 
 # --------------------------------------------------------------------- canary
+def _acct_prefix(account_id):
+    """Short hash prefix of an account id, safe to show on a public health page."""
+    digest = hashlib.sha256(str(account_id).encode("utf-8")).hexdigest()
+    return digest[:8]
+
+
+def _note_canary_fail(account_id, kind, term=None):
+    CANARY_AGG["lastFail"] = {
+        "acct": _acct_prefix(account_id),
+        "kind": kind,
+        "term": term,
+        "at": datetime.now(timezone.utc).isoformat(),
+    }
+
+
 def run_canary_for_account(account_id, record):
     agg = CANARY_AGG
     agg["accountsChecked"] += 1
@@ -427,6 +443,7 @@ def run_canary_for_account(account_id, record):
         result["failures"] = int(result.get("failures", 0)) + 1
         agg["failures"] += 1
         print("CANARY ERROR: account probe could not run (%s)" % type(exc).__name__, flush=True)
+        _note_canary_fail(account_id, "error")
         record["canary"] = result
         STORE.save_account(account_id, record)
         return
@@ -441,6 +458,7 @@ def run_canary_for_account(account_id, record):
             % (len(hits), hits[0]),
             flush=True,
         )
+        _note_canary_fail(account_id, "leak", hits[0])
     else:
         result["lastResult"] = "ok"
         result.pop("lastTerm", None)
