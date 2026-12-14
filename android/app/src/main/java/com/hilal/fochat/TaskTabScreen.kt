@@ -24,86 +24,46 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /**
- * Task tab: a placeholder banner of overlapping, slightly rotated cards with soft
- * shadows, a headline, a grey line and a white Explore pill, above the Chat/Task
- * switch. The cards stand in for real artwork until he sends some.
+ * Task tab. Nothing runs here yet, so it says so: no artwork, no invented copy,
+ * and no control that looks tappable but does nothing.
  */
 @Composable
 fun TaskTabScreen(onStart: () -> Unit = {}, onSelect: (Int) -> Unit = {}) {
-    LightPage(washStrength = 1.2f) {
+    LightPage {
         Column(Modifier.fillMaxSize()) {
             TopBar()
-            Spacer(Modifier.height(10.dp))
-            BannerCollage()
-            Spacer(Modifier.height(26.dp))
-            Text(
-                text = "Get things done",
-                color = Light.heading,
-                fontSize = 28.sp,
-                lineHeight = 34.sp,
-                modifier = Modifier.padding(horizontal = 26.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = "Plan a trip, draft a letter, or work through a list one step at a time.",
-                color = Light.textSecondary,
-                fontSize = 15.sp,
-                lineHeight = 21.sp,
-                modifier = Modifier.padding(horizontal = 26.dp),
-            )
-            Spacer(Modifier.height(18.dp))
-            Box(
+            Column(
                 modifier = Modifier
-                    .padding(horizontal = 26.dp)
-                    .shadow(12.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
-                    .background(Light.white, RoundedCornerShape(50))
-                    .pressable(onClick = onStart)
-                    .padding(horizontal = 22.dp, vertical = 12.dp),
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 32.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Text("Explore", color = Light.heading, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(
+                    text = "Tasks are not built yet",
+                    color = Light.heading,
+                    fontSize = 20.sp,
+                    textAlign = TextAlign.Center,
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "When tasks run tools on your behalf, they will show up here. Chat works today.",
+                    color = Light.textSecondary,
+                    fontSize = 15.sp,
+                    lineHeight = 22.sp,
+                    textAlign = TextAlign.Center,
+                )
             }
-            Spacer(Modifier.weight(1f))
             Segmented(activeIndex = 1, onSelect = onSelect)
             Spacer(Modifier.height(12.dp))
             InputBar(onClick = onStart)
             Spacer(Modifier.height(22.dp))
-        }
-    }
-}
-
-@Composable
-private fun BannerCollage() {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(180.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy((-26).dp)) {
-            Box(
-                Modifier
-                    .rotate(-8f)
-                    .shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
-                    .size(120.dp, 110.dp)
-                    .background(Brush.linearGradient(listOf(Color(0xFFBFD3FB), Color(0xFF8FAEF5))), RoundedCornerShape(22.dp)),
-            )
-            Box(
-                Modifier
-                    .shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
-                    .size(136.dp, 126.dp)
-                    .background(Brush.linearGradient(listOf(Color(0xFFDCE6FD), Color(0xFFB9CBF8))), RoundedCornerShape(22.dp)),
-            )
-            Box(
-                Modifier
-                    .rotate(9f)
-                    .shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
-                    .size(116.dp, 104.dp)
-                    .background(Brush.linearGradient(listOf(Color(0xFFCFE0FC), Color(0xFF9CB8F6))), RoundedCornerShape(22.dp)),
-            )
         }
     }
 }
