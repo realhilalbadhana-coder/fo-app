@@ -92,6 +92,7 @@ private fun App() {
     var hasPassword by remember { mutableStateOf(true) }
     var voiceOnEntry by remember { mutableStateOf(false) }
     var pickOnEntry by remember { mutableStateOf(false) }
+    var pendingMessage by remember { mutableStateOf<String?>(null) }
     var inChat by remember { mutableStateOf(false) }
     var pendingSignup by remember { mutableStateOf<SignupResult?>(null) }
     var githubBusy by remember { mutableStateOf(false) }
@@ -145,6 +146,12 @@ private fun App() {
                 hasPassword = hasPassword,
                 onVoiceStart = { voiceOnEntry = true; inChat = true },
                 onPickStart = { pickOnEntry = true; inChat = true },
+                onSendText = { text -> pendingMessage = text; inChat = true },
+                onSendTask = { text -> pendingMessage = text; inChat = true },
+                greetingName = TokenStore.email(context)
+                    ?.substringBefore("@")
+                    ?.replaceFirstChar { it.uppercase() }
+                    .orEmpty(),
             )
         }
         signedIn -> ChatSession(
@@ -154,6 +161,8 @@ private fun App() {
             onVoiceHandled = { voiceOnEntry = false },
             startPick = pickOnEntry,
             onPickHandled = { pickOnEntry = false },
+            initialMessage = pendingMessage,
+            onInitialHandled = { pendingMessage = null },
         )
         else -> {
             var authBusy by remember { mutableStateOf(false) }
