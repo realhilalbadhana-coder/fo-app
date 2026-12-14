@@ -91,6 +91,7 @@ private fun App() {
     var taskEnabled by remember { mutableStateOf(false) }
     var hasPassword by remember { mutableStateOf(true) }
     var voiceOnEntry by remember { mutableStateOf(false) }
+    var pickOnEntry by remember { mutableStateOf(false) }
     var inChat by remember { mutableStateOf(false) }
     var pendingSignup by remember { mutableStateOf<SignupResult?>(null) }
     var githubBusy by remember { mutableStateOf(false) }
@@ -143,6 +144,7 @@ private fun App() {
                 taskEnabled = taskEnabled,
                 hasPassword = hasPassword,
                 onVoiceStart = { voiceOnEntry = true; inChat = true },
+                onPickStart = { pickOnEntry = true; inChat = true },
             )
         }
         signedIn -> ChatSession(
@@ -150,6 +152,8 @@ private fun App() {
             onSignedOut = { signedIn = false; inChat = false },
             startVoice = voiceOnEntry,
             onVoiceHandled = { voiceOnEntry = false },
+            startPick = pickOnEntry,
+            onPickHandled = { pickOnEntry = false },
         )
         else -> {
             var authBusy by remember { mutableStateOf(false) }
