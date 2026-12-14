@@ -131,7 +131,15 @@ fun ChatThreadScreen(
         if (count > 0) listState.animateScrollToItem(count - 1)
     }
 
-    LightPage {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(Light.chatGradTop, Light.chatGradBottom),
+                ),
+            ),
+    ) {
         Box(Modifier.fillMaxSize()) {
             Column(
                 Modifier
@@ -267,9 +275,9 @@ private fun ThreadTurn(
             Column(
                 horizontalAlignment = Alignment.End,
                 modifier = Modifier
-                    .widthIn(max = 290.dp)
-                    .background(Light.bubble, RoundedCornerShape(22.dp))
-                    .padding(16.dp),
+                    .widthIn(max = 300.dp)
+                    .background(Light.bubbleGrey, RoundedCornerShape(26.dp))
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
                 message.image?.let { picture ->
                     androidx.compose.foundation.Image(
@@ -330,6 +338,8 @@ fun ChatSession(
     onVoiceHandled: () -> Unit = {},
     startPick: Boolean = false,
     onPickHandled: () -> Unit = {},
+    initialMessage: String? = null,
+    onInitialHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -409,6 +419,14 @@ fun ChatSession(
                     if (result.signedOut) onSignedOut()
                 }
             }
+        }
+    }
+
+    LaunchedEffect(initialMessage) {
+        if (!initialMessage.isNullOrBlank() && !thinking) {
+            draft = initialMessage
+            onInitialHandled()
+            send()
         }
     }
 
