@@ -32,6 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
@@ -79,6 +80,7 @@ fun ChatThreadScreen(
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
+    var picker by remember { mutableStateOf(false) }
     val count = messages.size + if (thinking) 1 else 0
     val atBottom by remember { derivedStateOf { !listState.canScrollForward } }
     val jump = showJump && !atBottom
@@ -156,7 +158,16 @@ fun ChatThreadScreen(
                 }
                 Spacer(Modifier.height(22.dp))
             }
-            ThreadTopBar(onBack = onBack)
+            ThreadTopBar(onBack = onBack, onModel = { picker = true })
+            if (picker) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0x12000000))
+                        .clickable { picker = false },
+                )
+                ModelPickerPanel(onPick = { picker = false }, onClose = { picker = false })
+            }
         }
     }
 }
@@ -238,7 +249,9 @@ fun ChatSession(onExit: () -> Unit, onSignedOut: () -> Unit) {
         thinking = true
         val sentConversation = conversationId
         scope.launch {
-            val result = withContext(Dispatchers.IO) { Api.chat(context, text, sentConversation) }
+            val result = withContext(Dispatchers.IO) {
+                Api.chat(context, text, sentConversation, ModelChoice.key)
+            }
             thinking = false
             when (result) {
                 is ApiResult.Ok -> {
