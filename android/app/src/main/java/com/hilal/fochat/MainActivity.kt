@@ -188,7 +188,7 @@ private fun App() {
                     error = authError ?: githubError,
                     onCreateProfile = { createMode = true; authError = null },
                     onForgetPassword = { forgot = true; authError = null },
-                    onSubmit = { email, password, _remember ->
+                    onSubmit = { email, password ->
                         authBusy = true
                         authError = null
                         scope.launch {
