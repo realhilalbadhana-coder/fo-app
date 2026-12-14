@@ -12,13 +12,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material.icons.outlined.ThumbDown
-import androidx.compose.material.icons.outlined.ThumbUp
-import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -64,13 +57,13 @@ fun ChatThreadScreen() {
                 )
                 Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButtonTint(Icons.Outlined.ThumbUp, "Good answer", Light.textSecondary, 20)
-                    IconButtonTint(Icons.Outlined.ThumbDown, "Bad answer", Light.textSecondary, 20)
-                    IconButtonTint(Icons.Outlined.ContentCopy, "Copy", Light.textSecondary, 20)
-                    IconButtonTint(Icons.Outlined.Share, "Share", Light.textSecondary, 20)
-                    IconButtonTint(Icons.Outlined.MoreHoriz, "More", Light.textSecondary, 20)
+                    IconButtonTint(AIcons.thumbUp, "Good answer", Light.textSecondary, 20)
+                    IconButtonTint(AIcons.thumbDown, "Bad answer", Light.textSecondary, 20)
+                    IconButtonTint(AIcons.copy, "Copy", Light.textSecondary, 20)
+                    IconButtonTint(AIcons.share, "Share", Light.textSecondary, 20)
+                    IconButtonTint(AIcons.more, "More", Light.textSecondary, 20)
                     Spacer(Modifier.weight(1f))
-                    IconButtonTint(Icons.Outlined.VolumeUp, "Read aloud", Light.textSecondary, 20)
+                    IconButtonTint(AIcons.speaker, "Read aloud", Light.textSecondary, 20)
                 }
                 Text(
                     text = "Asterion is AI and can make mistakes.",
