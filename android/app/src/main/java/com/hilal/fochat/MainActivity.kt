@@ -88,6 +88,7 @@ class MainActivity : ComponentActivity() {
 private fun App() {
     val context = LocalContext.current
     var signedIn by remember { mutableStateOf(TokenStore.signedIn(context)) }
+    remember { ModelChoice.key = TokenStore.model(context); true }
     var taskEnabled by remember { mutableStateOf(false) }
     var hasPassword by remember { mutableStateOf(true) }
     var voiceOnEntry by remember { mutableStateOf(false) }
