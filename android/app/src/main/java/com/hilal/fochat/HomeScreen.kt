@@ -44,6 +44,7 @@ fun HomeScreen(
     var sheet by remember { mutableStateOf(false) }
     var section by remember { mutableStateOf<String?>(null) }
     var profile by remember { mutableStateOf(false) }
+    var picker by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
         if (tab == 1) {
@@ -51,7 +52,11 @@ fun HomeScreen(
         } else {
             LightPage {
                 Column(Modifier.fillMaxSize()) {
-                    TopBar(onMenu = { drawer = true }, onAvatar = { profile = true })
+                    TopBar(
+                        onMenu = { drawer = true },
+                        onAvatar = { profile = true },
+                        onModel = { picker = true },
+                    )
                     Spacer(Modifier.weight(0.82f))
                     Image(
                         painter = painterResource(R.drawable.asterion_logo_white),
@@ -74,12 +79,6 @@ fun HomeScreen(
                             .padding(horizontal = 32.dp),
                     )
                     Spacer(Modifier.weight(1f))
-                    SuggestionRow(AIcons.pencil, "Write a note to my landlord", "about the broken heater", onStart)
-                    Spacer(Modifier.height(28.dp))
-                    SuggestionRow(AIcons.bulb, "Explain what a VPN does", "in plain language", onStart)
-                    Spacer(Modifier.height(28.dp))
-                    SuggestionRow(AIcons.pin, "Plan a cheap weekend trip", "somewhere near Srinagar", onStart)
-                    Spacer(Modifier.weight(0.42f))
                     Segmented(activeIndex = 0, onSelect = { tab = it })
                     Spacer(Modifier.height(14.dp))
                     InputBar(onClick = onStart, onPlus = { sheet = true })
@@ -120,6 +119,16 @@ fun HomeScreen(
                     .clickable { sheet = false },
             )
             PlusSheetPanel(onClose = { sheet = false })
+        }
+
+        if (picker) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0x12000000))
+                    .clickable { picker = false },
+            )
+            ModelPickerPanel(onPick = { picker = false }, onClose = { picker = false })
         }
 
         if (profile) {
