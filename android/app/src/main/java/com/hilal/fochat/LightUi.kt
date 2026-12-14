@@ -132,9 +132,9 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
 
 /** The floating input capsule: plus, placeholder, mic, blue waveform button. */
 @Composable
-fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}) {
+fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}, modifier: Modifier = Modifier) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
             .shadow(20.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
