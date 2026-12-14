@@ -211,6 +211,9 @@ class Store:
         record["googleEmail"] = google_email
         self.save_account(account_id, record)
         self._set(self._google_key(google_id), account_id, ttl=TTL_SECONDS * 12)
+        if google_email:
+            # Claim the address so a password signup cannot register the same one.
+            self._set(self._email_key(str(google_email).strip().lower()), account_id, ttl=TTL_SECONDS * 12)
         return record
 
     def create_google_account(self, google_id, google_email):
@@ -228,6 +231,9 @@ class Store:
         }
         self.save_account(account_id, record)
         self._set(self._google_key(google_id), account_id, ttl=TTL_SECONDS * 12)
+        if google_email:
+            # Claim the address so a password signup cannot register the same one.
+            self._set(self._email_key(str(google_email).strip().lower()), account_id, ttl=TTL_SECONDS * 12)
         return record
 
     def put_handoff(self, account_id, linked):
