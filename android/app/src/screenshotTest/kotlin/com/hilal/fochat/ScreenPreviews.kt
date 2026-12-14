@@ -235,3 +235,15 @@ private val sampleTaskConversations = listOf(
 fun TaskConfirmPreview() {
     TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
 }
+
+@Preview(name = "home-typing", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun HomeTyping393() {
+    HomeScreen(taskEnabled = true, greetingName = "Hilal", startDraft = "Draft a reply to my landlord")
+}
+
+@Preview(name = "home-keyboard", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun HomeKeyboard393() {
+    HomeScreen(taskEnabled = true, greetingName = "Hilal", startDraft = "Draft a reply to my landlord", keyboardUp = true)
+}
