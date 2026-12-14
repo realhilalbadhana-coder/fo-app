@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -23,16 +24,14 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 fun SectionScreen(title: String, emptyTitle: String, emptyLine: String, onBack: () -> Unit) {
-    LightPage {
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButtonTint(AIcons.back, "Back", onClick = onBack)
-                Text(title, color = Light.text, fontSize = 17.sp, modifier = Modifier.padding(start = 4.dp))
+    Box(Modifier.fillMaxSize()) {
+        LightPageBackground()
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButtonTint(AIcons.back, "Back", Light.ink, 24, onClick = onBack)
+                Spacer(Modifier.width(6.dp))
+                Text(title, color = Light.ink, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
             }
             Column(
                 modifier = Modifier
