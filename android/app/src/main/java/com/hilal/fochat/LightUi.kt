@@ -127,14 +127,16 @@ fun TopBar(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                Box(
-                    Modifier
-                        .padding(start = 4.dp)
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(Light.accent),
-                )
-                AIcon(AIcons.chevronDown, tint = Light.textSecondary, size = 18.dp)
+                if (onModel != null) {
+                    Box(
+                        Modifier
+                            .padding(start = 4.dp)
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(Light.accent),
+                    )
+                    AIcon(AIcons.chevronDown, tint = Light.textSecondary, size = 18.dp)
+                }
             }
         }
         IconButtonTint(AIcons.pencilDotted, "New chat")
