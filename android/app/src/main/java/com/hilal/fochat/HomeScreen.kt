@@ -37,6 +37,8 @@ fun HomeScreen(
     onStart: () -> Unit = {},
     onOpenChat: (String) -> Unit = {},
     onSignedOut: () -> Unit = {},
+    taskEnabled: Boolean = false,
+    hasPassword: Boolean = true,
 ) {
     var tab by remember { mutableStateOf(0) }
     var drawer by remember { mutableStateOf(false) }
@@ -46,7 +48,7 @@ fun HomeScreen(
     var picker by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
-        if (tab == 1) {
+        if (taskEnabled && tab == 1) {
             TaskTabScreen(onStart = onStart, onSelect = { tab = it })
         } else {
             LightPage {
@@ -78,7 +80,9 @@ fun HomeScreen(
                             .padding(horizontal = 32.dp),
                     )
                     Spacer(Modifier.weight(1f))
-                    Segmented(activeIndex = 0, onSelect = { tab = it })
+                    if (taskEnabled) {
+                        Segmented(activeIndex = 0, onSelect = { tab = it })
+                    }
                     Spacer(Modifier.height(14.dp))
                     InputBar(onClick = onStart)
                     Spacer(Modifier.height(24.dp))
@@ -139,6 +143,7 @@ fun HomeScreen(
 
         if (settings) {
             SettingsScreen(
+                hasPassword = hasPassword,
                 onBack = { settings = false },
                 onSignedOut = {
                     settings = false
