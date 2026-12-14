@@ -16,6 +16,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -88,8 +101,8 @@ fun TopBar(modelName: String = "Asterion 2.5 Flash", trailingAvatar: Boolean = t
 }
 
 @Composable
-fun IconButtonTint(@DrawableRes icon: Int, label: String, tint: Color = Light.text, size: Int = 24) {
-    Box(modifier = Modifier.size(44.dp), contentAlignment = Alignment.Center) {
+fun IconButtonTint(@DrawableRes icon: Int, label: String, tint: Color = Light.text, size: Int = 24, onClick: () -> Unit = {}) {
+    Box(modifier = Modifier.size(44.dp).pressable(onClick = onClick), contentAlignment = Alignment.Center) {
         AIcon(icon, contentDescription = label, tint = tint, size = size.dp)
     }
 }
@@ -97,6 +110,7 @@ fun IconButtonTint(@DrawableRes icon: Int, label: String, tint: Color = Light.te
 /** Chat / Task switch. The active label sits in a white pill with a soft shadow. */
 @Composable
 fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
+    val tap = rememberTapHaptic()
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -106,7 +120,7 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
             val active = index == activeIndex
             Box(
                 modifier = Modifier
-                    .clickable { onSelect(index) }
+                    .pressable { tap(); onSelect(index) }
                     .padding(horizontal = 2.dp)
                     .then(
                         if (active) {
@@ -133,6 +147,7 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
 /** The floating input capsule: plus, placeholder, mic, blue waveform button. */
 @Composable
 fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}, modifier: Modifier = Modifier) {
+    val tap = rememberTapHaptic()
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -140,7 +155,10 @@ fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}, mod
             .shadow(20.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
             .background(Light.white, RoundedCornerShape(50))
             .height(56.dp)
-            .clickable(onClick = onClick)
+            .pressable {
+                tap()
+                onClick()
+            }
             .padding(start = 8.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -173,7 +191,7 @@ fun SuggestionRow(@DrawableRes icon: Int, line1: String, line2: String, onClick:
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .pressable(onClick = onClick)
             .padding(horizontal = 24.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -190,5 +208,48 @@ fun SuggestionRow(@DrawableRes icon: Int, line1: String, line2: String, onClick:
             Text(line1, color = Light.text, fontSize = 16.sp, lineHeight = 21.sp)
             Text(line2, color = Light.text, fontSize = 16.sp, lineHeight = 21.sp)
         }
+    }
+}
+
+/**
+ * Press feedback: a soft scale-down that springs back, with no ripple.
+ * Every tappable thing on the light screens uses this.
+ */
+@Composable
+fun Modifier.pressable(enabled: Boolean = true, scaleTo: Float = 0.96f, onClick: () -> Unit): Modifier {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed && enabled) scaleTo else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = 900f),
+        label = "press",
+    )
+    return this
+        .graphicsLayer { scaleX = scale; scaleY = scale }
+        .clickable(
+            interactionSource = interaction,
+            indication = null,
+            enabled = enabled,
+            onClick = onClick,
+        )
+}
+
+/** Gentle fade and lift when a screen or sheet first appears. */
+@Composable
+fun FadeIn(content: @Composable () -> Unit) {
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val alpha by animateFloatAsState(if (shown) 1f else 0f, tween(220), label = "fade")
+    val lift by animateFloatAsState(if (shown) 0f else 12f, tween(260), label = "lift")
+    Box(Modifier.graphicsLayer { this.alpha = alpha; translationY = lift }) { content() }
+}
+
+/** One haptic tick for the main actions. Silent on devices without a vibrator. */
+@Composable
+fun rememberTapHaptic(): () -> Unit {
+    val haptics = LocalHapticFeedback.current
+    return {
+        runCatching { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+        Unit
     }
 }
