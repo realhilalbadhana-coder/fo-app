@@ -41,7 +41,6 @@ fun HomeScreen(
     var tab by remember { mutableStateOf(0) }
     var drawer by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
-    var sheet by remember { mutableStateOf(false) }
     var section by remember { mutableStateOf<String?>(null) }
     var profile by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(false) }
@@ -81,7 +80,7 @@ fun HomeScreen(
                     Spacer(Modifier.weight(1f))
                     Segmented(activeIndex = 0, onSelect = { tab = it })
                     Spacer(Modifier.height(14.dp))
-                    InputBar(onClick = onStart, onPlus = { sheet = true })
+                    InputBar(onClick = onStart)
                     Spacer(Modifier.height(24.dp))
                 }
             }
@@ -109,16 +108,6 @@ fun HomeScreen(
                     section = key
                 },
             )
-        }
-
-        if (sheet) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color(0x12000000))
-                    .clickable { sheet = false },
-            )
-            PlusSheetPanel(onClose = { sheet = false })
         }
 
         if (picker) {
