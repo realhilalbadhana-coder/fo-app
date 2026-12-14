@@ -218,6 +218,7 @@ fun Composer(
     onSend: () -> Unit,
     onPlus: (() -> Unit)? = null,
     onVoice: (() -> Unit)? = null,
+    onMore: (() -> Unit)? = null,
     placeholder: String = "Ask Asterion",
     speakLabel: Boolean = false,
     modifier: Modifier = Modifier,
@@ -237,7 +238,7 @@ fun Composer(
             Spacer(Modifier.width(6.dp))
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-            if (value.isEmpty()) {
+            if (value.isEmpty() && placeholder.isNotBlank()) {
                 Text(placeholder, color = Light.inkSoft, fontSize = 19.sp)
             }
             androidx.compose.foundation.text.BasicTextField(
@@ -247,6 +248,10 @@ fun Composer(
                 maxLines = 4,
                 modifier = Modifier.fillMaxWidth(),
             )
+        }
+        if (onMore != null) {
+            IconButtonTint(AIcons.more, "More options", Light.ink, 22, onClick = onMore)
+            Spacer(Modifier.width(2.dp))
         }
         if (value.isBlank()) {
             if (onVoice != null) {
@@ -454,6 +459,7 @@ fun ThreadTopBar(
     onBack: () -> Unit = {},
     onModel: (() -> Unit)? = null,
     onNewChat: () -> Unit = {},
+    onMore: (() -> Unit)? = null,
 ) {
     Box(
         modifier = Modifier
@@ -472,18 +478,26 @@ fun ThreadTopBar(
         ) {
             AIcon(AIcons.menu, contentDescription = "Menu", tint = Light.text, size = 22.dp)
         }
-        Text(
-            modelName,
-            color = Light.text,
-            fontSize = 16.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .align(Alignment.Center)
                 .clip(RoundedCornerShape(50))
                 .then(if (onModel != null) Modifier.pressable(onClick = onModel) else Modifier)
                 .padding(horizontal = 86.dp, vertical = 4.dp),
-        )
+        ) {
+            Text(
+                modelName,
+                color = Light.text,
+                fontSize = 16.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (onModel != null) {
+                Spacer(Modifier.width(3.dp))
+                AIcon(AIcons.chevronDown, contentDescription = null, tint = Light.text, size = 14.dp)
+            }
+        }
         Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
@@ -493,6 +507,9 @@ fun ThreadTopBar(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             IconButtonTint(AIcons.pencilDotted, "New chat", Light.text, 22, onClick = onNewChat)
+            if (onMore != null) {
+                IconButtonTint(AIcons.more, "More options", Light.text, 22, onClick = onMore)
+            }
         }
     }
 }
