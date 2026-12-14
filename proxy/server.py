@@ -249,6 +249,47 @@ def _short_http_error(status, detail):
     return "Wajo returned HTTP %d." % status
 
 
+def fo_tool(name, arguments, timeout=60):
+    """Call one of Fo's MCP tools and return its structured payload."""
+    result = _rpc("tools/call", {"name": name, "arguments": arguments or {}}, timeout)
+    return _tool_payload(result)
+
+
+def fo_conversations():
+    """The user's real Fo conversations, newest first. No invented rows."""
+    data = fo_tool("list_fo_conversations", {})
+    items = data.get("conversations") if isinstance(data, dict) else None
+    if not isinstance(items, list):
+        return []
+    out = []
+    for item in items[:50]:
+        if not isinstance(item, dict):
+            continue
+        out.append({
+            "id": str(item.get("conversationId") or ""),
+            "title": str(item.get("title") or "").strip()[:200],
+            "channel": str(item.get("channel") or "").strip(),
+            "startedAt": str(item.get("startedAt") or ""),
+        })
+    return [row for row in out if row["id"]]
+
+
+def fo_transcript(conversation_id):
+    data = fo_tool("get_fo_conversation", {"conversationId": conversation_id})
+    turns = data.get("turns") if isinstance(data, dict) else None
+    if not isinstance(turns, list):
+        return []
+    out = []
+    for turn in turns:
+        if not isinstance(turn, dict):
+            continue
+        text = str(turn.get("text") or turn.get("content") or "").strip()
+        if not text:
+            continue
+        out.append({"role": str(turn.get("role") or "assistant"), "text": text[:4000]})
+    return out
+
+
 def _tool_payload(result):
     if isinstance(result, dict):
         structured = result.get("structuredContent")
@@ -853,8 +894,94 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/recover":
                 self._recover(started)
                 return
+            if path == "/api/task/conversations":
+                account_id, _record = self._require_account()
+                if not account_id:
+                    self._log("GET", path, 401, started)
+                    return
+                self._send(200, {"conversations": fo_conversations()})
+                self._log("GET", path, 200, started)
+                return
+            if path == "/api/task/conversation":
+                account_id, _record = self._require_account()
+                if not account_id:
+                    self._log("GET", path, 401, started)
+                    return
+                query = urllib.parse.parse_qs((self.path or "").split("?", 1)[-1])
+                conversation_id = (query.get("id") or [""])[0].strip()
+                if not conversation_id:
+                    raise UpstreamError(400, "bad_request", "id is required.")
+                self._send(200, {"turns": fo_transcript(conversation_id)})
+                self._log("GET", path, 200, started)
+                return
             if path == "/api/key-selftest":
                 self._key_selftest(started)
+                return
+            if path == "/api/task/call":
+                account_id, _record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                data = fo_tool("start_fo_call", {}, timeout=60)
+                link = ""
+                for key in ("url", "link", "callUrl"):
+                    value = data.get(key) if isinstance(data, dict) else None
+                    if isinstance(value, str) and value.startswith("http"):
+                        link = value
+                        break
+                minutes = 10
+                if isinstance(data, dict):
+                    raw = data.get("expiresInSeconds") or data.get("expiresIn") or 0
+                    try:
+                        if raw:
+                            minutes = max(1, int(raw) // 60)
+                    except (TypeError, ValueError):
+                        minutes = 10
+                self._send(200, {"url": link, "expiresInMinutes": minutes})
+                self._log("POST", path, 200, started)
+                return
+            if path == "/api/task/send":
+                account_id, _record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                body = self._read_json()
+                message = str(body.get("message") or "").strip()
+                conversation_id = str(body.get("conversationId") or "").strip() or None
+                if not message:
+                    raise UpstreamError(400, "empty_message", "message is required.")
+                if len(message) > 2000:
+                    raise UpstreamError(400, "message_too_long", "Keep a task under 2000 characters.")
+                try:
+                    reply = fo_tool("ask_fo", {"message": message, "conversationId": conversation_id} if conversation_id else {"message": message}, timeout=60)
+                except UpstreamError as error:
+                    raise UpstreamError(error.http_status, error.code, error.message)
+                status = str(reply.get("status") or "complete")
+                self._send(200, {
+                    "status": status,
+                    "reply": str(reply.get("response") or reply.get("message") or ""),
+                    "conversationId": str(reply.get("conversationId") or conversation_id or ""),
+                    "progress": str(reply.get("progress") or ""),
+                })
+                self._log("POST", path, 200, started)
+                return
+            if path == "/api/task/reply":
+                account_id, _record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                body = self._read_json()
+                conversation_id = str(body.get("conversationId") or "").strip()
+                if not conversation_id:
+                    raise UpstreamError(400, "bad_request", "conversationId is required.")
+                reply = fo_tool("get_fo_reply", {"conversationId": conversation_id, "waitSeconds": 40}, timeout=60)
+                self._send(200, {
+                    "status": str(reply.get("status") or "complete"),
+                    "reply": str(reply.get("response") or reply.get("message") or ""),
+                    "progress": str(reply.get("progress") or ""),
+                    "conversationId": conversation_id,
+                })
+                self._log("POST", path, 200, started)
                 return
             if path == "/api/admin/delete-account":
                 self._admin_delete_account(started)
