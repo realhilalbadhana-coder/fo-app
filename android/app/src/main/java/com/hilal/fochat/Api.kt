@@ -103,6 +103,23 @@ object Api {
         TokenStore.save(context, json.getString("accessToken"), json.getString("refreshToken"))
     }
 
+    /**
+     * Set a new password with the recovery code from sign-up. The proxy returns a
+     * fresh session on success, so this signs the person back in.
+     */
+    fun recover(context: Context, email: String, recoveryCode: String, newPassword: String): ApiResult<Unit> = guard {
+        val json = post(
+            "/api/recover",
+            JSONObject()
+                .put("email", email)
+                .put("recoveryCode", recoveryCode)
+                .put("newPassword", newPassword),
+            token = null,
+            readTimeoutMs = 30_000,
+        )
+        TokenStore.save(context, json.getString("accessToken"), json.getString("refreshToken"))
+    }
+
     fun signin(context: Context, phone: String, password: String): ApiResult<Unit> = guard {
         val json = post(
             "/api/signin",
