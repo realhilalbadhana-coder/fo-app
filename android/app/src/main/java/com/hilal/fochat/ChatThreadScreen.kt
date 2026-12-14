@@ -24,8 +24,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -119,13 +122,27 @@ fun ChatThreadScreen(
     onCopy: (String) -> Unit = {},
     onRetry: () -> Unit = {},
     onNewChat: () -> Unit = {},
+    onShare: (String) -> Unit = {},
+    onSpeak: (String) -> Unit = {},
+    onFeedback: (String, Boolean) -> Unit = { _, _ -> },
 ) {
+    var votes by remember { mutableStateOf(mapOf<String, Boolean>()) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var picker by remember { mutableStateOf(false) }
+    var topMenu by remember { mutableStateOf(false) }
     val count = messages.size + if (thinking) 1 else 0
     val atBottom by remember { derivedStateOf { !listState.canScrollForward } }
     val jump = showJump && !atBottom
+    val dictate = rememberDictation { spoken ->
+        onDraftChange(if (draft.isBlank()) spoken else draft.trimEnd() + " " + spoken)
+    }
+    LaunchedEffect(startVoice) {
+        if (startVoice) {
+            dictate()
+            onVoiceHandled()
+        }
+    }
 
     LaunchedEffect(count) {
         if (count > 0) listState.animateScrollToItem(count - 1)
@@ -166,8 +183,13 @@ fun ChatThreadScreen(
                             ThreadTurn(
                                 message,
                                 isLast = index == messages.lastIndex && !thinking,
+                                vote = votes[message.id],
                                 onCopy = onCopy,
                                 onRetry = onRetry,
+                                onShare = onShare,
+                                onSpeak = onSpeak,
+                                onVote = { good -> votes = votes + (message.id to good); onFeedback(message.id, good) },
+                                onNewChat = onNewChat,
                             )
                         }
                         if (thinking) {
@@ -216,16 +238,14 @@ fun ChatThreadScreen(
                     }
                 }
                 Box(Modifier.fillMaxWidth()) {
-                    InputField(
+                    Composer(
                         value = draft,
                         onValueChange = onDraftChange,
-                        placeholder = "Ask a follow up",
                         onSend = onSend,
-                        enabled = !thinking,
-                        startVoice = startVoice,
-                        onVoiceHandled = onVoiceHandled,
                         onPlus = onAttach,
-                        modifier = Modifier.padding(bottom = keyboardInset),
+                        onVoice = { dictate() },
+                        placeholder = "Ask Asterion",
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = keyboardInset),
                     )
                     if (jump) {
                         Box(
@@ -249,7 +269,31 @@ fun ChatThreadScreen(
                 }
                 Spacer(Modifier.height(22.dp))
             }
-            ThreadTopBar(onBack = onBack, onModel = { picker = true }, onNewChat = onNewChat)
+            ThreadTopBar(
+                onBack = onBack,
+                onModel = { picker = true },
+                onNewChat = onNewChat,
+                onMore = { topMenu = true },
+            )
+            Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 52.dp)) {
+                DropdownMenu(expanded = topMenu, onDismissRequest = { topMenu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("New chat", color = Light.ink, fontSize = 15.sp) },
+                        onClick = { topMenu = false; onNewChat() },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Choose model", color = Light.ink, fontSize = 15.sp) },
+                        onClick = { topMenu = false; picker = true },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Copy last answer", color = Light.ink, fontSize = 15.sp) },
+                        onClick = {
+                            topMenu = false
+                            messages.lastOrNull { !it.fromUser }?.let { onCopy(it.text) }
+                        },
+                    )
+                }
+            }
             if (picker) {
                 Box(
                     Modifier
@@ -267,9 +311,15 @@ fun ChatThreadScreen(
 private fun ThreadTurn(
     message: ThreadMessage,
     isLast: Boolean = false,
+    vote: Boolean? = null,
     onCopy: (String) -> Unit = {},
     onRetry: () -> Unit = {},
+    onShare: (String) -> Unit = {},
+    onSpeak: (String) -> Unit = {},
+    onVote: (Boolean) -> Unit = {},
+    onNewChat: () -> Unit = {},
 ) {
+    var menu by remember { mutableStateOf(false) }
     if (message.fromUser) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             Column(
@@ -308,11 +358,37 @@ private fun ThreadTurn(
             fontSize = 20.sp,
             lineHeight = 29.sp,
         )
-        Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButtonTint(AIcons.copy, "Copy", Light.textSecondary, 20, onClick = { onCopy(message.text) })
-            if (isLast) {
-                IconButtonTint(AIcons.retry, "Try again", Light.textSecondary, 20, onClick = onRetry)
+        Spacer(Modifier.height(10.dp))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            IconButtonTint(
+                AIcons.thumbUp, "Good answer",
+                if (vote == true) Light.ink else Light.textSecondary, 19,
+                onClick = { onVote(true) },
+            )
+            IconButtonTint(
+                AIcons.thumbDown, "Bad answer",
+                if (vote == false) Light.ink else Light.textSecondary, 19,
+                onClick = { onVote(false) },
+            )
+            IconButtonTint(AIcons.retry, "Try again", Light.textSecondary, 19, onClick = onRetry)
+            IconButtonTint(AIcons.share, "Share", Light.textSecondary, 19, onClick = { onShare(message.text) })
+            IconButtonTint(AIcons.copy, "Copy", Light.textSecondary, 19, onClick = { onCopy(message.text) })
+            IconButtonTint(AIcons.speaker, "Read aloud", Light.textSecondary, 19, onClick = { onSpeak(message.text) })
+            Box {
+                IconButtonTint(AIcons.more, "More", Light.textSecondary, 19, onClick = { menu = true })
+                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Copy answer", color = Light.ink, fontSize = 15.sp) },
+                        onClick = { menu = false; onCopy(message.text) },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("New chat", color = Light.ink, fontSize = 15.sp) },
+                        onClick = { menu = false; onNewChat() },
+                    )
+                }
             }
         }
         if (isLast) {
@@ -381,6 +457,24 @@ fun ChatSession(
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     fun copyText(text: String) {
         clipboard.setText(androidx.compose.ui.text.AnnotatedString(text))
+    }
+
+    fun shareText(text: String) {
+        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(android.content.Intent.EXTRA_TEXT, text)
+        }
+        context.startActivity(android.content.Intent.createChooser(send, "Share this answer"))
+    }
+
+    val speech = remember { android.speech.tts.TextToSpeech(context) { } }
+    DisposableEffect(Unit) {
+        onDispose { runCatching { speech.stop(); speech.shutdown() } }
+    }
+    fun speak(text: String) {
+        runCatching {
+            speech.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "asterion-answer")
+        }
     }
 
     fun newChat() {
@@ -455,5 +549,8 @@ fun ChatSession(
             }
         },
         onNewChat = { newChat() },
+        onShare = { shareText(it) },
+        onSpeak = { speak(it) },
+        onFeedback = { _, _ -> },
     )
 }
