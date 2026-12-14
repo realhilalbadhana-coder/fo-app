@@ -248,6 +248,24 @@ def chat_vision(messages, max_tokens=1024, temperature=0.2, timeout=None):
     raise ProviderError("Could not read that picture just now. Try again in a moment.")
 
 
+def list_models(match=("vl", "vision", "omni", "multimodal")):
+    """Model ids this key can actually reach, filtered to ones that may read pictures."""
+    if len(RING) == 0:
+        return []
+    request = urllib.request.Request(
+        BASE_URL + "/models",
+        headers={"Authorization": "Bearer " + RING.key(0), "Accept": "application/json"},
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            body = json.loads(response.read().decode("utf-8"))
+    except Exception as error:
+        log.warning("list_models_failed reason=%s", type(error).__name__)
+        return []
+    ids = [str(item.get("id") or "") for item in (body.get("data") or []) if isinstance(item, dict)]
+    return sorted(i for i in ids if any(m in i.lower() for m in match))
+
+
 def _text_of(body):
     choices = body.get("choices") or []
     if not choices:
