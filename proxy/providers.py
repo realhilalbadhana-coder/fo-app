@@ -77,18 +77,27 @@ class KeyRing:
     def __init__(self, keys):
         self._keys = [k.strip() for k in keys if k and k.strip()]
         self._cooling = [0.0] * len(self._keys)
+        self._last_ok = [0.0] * len(self._keys)
+        self._cursor = 0
         self._lock = threading.Lock()
 
     def __len__(self):
         return len(self._keys)
 
-    def order(self):
-        """Ready keys first, then cooling ones oldest-first, so a full cooldown never blocks a request."""
+    def order(self, start_index=None):
+        """Round-robin: start at the next key, then the rest, with cooling keys last.
+
+        Spreading requests across the keys is what makes three keys worth having; a
+        cooling key is still tried last so a full cooldown never refuses a message.
+        """
         with self._lock:
             now = time.time()
-            ready = [i for i in range(len(self._keys)) if self._cooling[i] <= now]
+            count = len(self._keys)
+            start = self._cursor if start_index is None else start_index % count
+            sequence = [(start + offset) % count for offset in range(count)]
+            ready = [i for i in sequence if self._cooling[i] <= now]
             cooling = sorted(
-                [i for i in range(len(self._keys)) if self._cooling[i] > now],
+                [i for i in sequence if self._cooling[i] > now],
                 key=lambda i: self._cooling[i],
             )
             return ready + cooling
@@ -107,6 +116,14 @@ class KeyRing:
     def succeed(self, index):
         with self._lock:
             self._cooling[index] = 0.0
+            self._last_ok[index] = time.time()
+            self._cursor = (index + 1) % len(self._keys)
+
+    def healthy_count(self, window_seconds=3600):
+        """How many keys actually answered within the window."""
+        with self._lock:
+            cutoff = time.time() - window_seconds
+            return sum(1 for stamp in self._last_ok if stamp >= cutoff)
 
 
 def _keys_from_env():
@@ -132,7 +149,7 @@ def _post(path, payload, key, timeout):
         return response.status, json.loads(response.read().decode("utf-8"))
 
 
-def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, timeout=None):
+def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, timeout=None, start_index=None):
     """One completion with rotation. Returns (text, model_id, key_index).
 
     Never raises a provider-specific error to the caller: on total failure it
@@ -148,7 +165,7 @@ def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, ti
         "temperature": temperature,
     }
     last_reason = "unknown"
-    for index in RING.order():
+    for index in RING.order(start_index):
         try:
             status, body = _post("/chat/completions", payload, RING.key(index), timeout or TIMEOUT_SECONDS)
         except urllib.error.HTTPError as error:
@@ -197,5 +214,6 @@ def health():
     return {
         "provider": PROVIDER_NAME,
         "keys": len(RING),
+        "keysHealthy": RING.healthy_count(),
         "models": [m["label"] for m in MODELS.values()],
     }
