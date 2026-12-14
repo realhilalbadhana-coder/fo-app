@@ -8,6 +8,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -21,6 +25,11 @@ import androidx.compose.ui.unit.sp
  */
 @Composable
 fun HomeScreen(onStart: () -> Unit = {}) {
+    var tab by remember { mutableStateOf(0) }
+    if (tab == 1) {
+        TaskTabScreen(onStart = onStart, onSelect = { tab = it })
+        return
+    }
     LightPage {
         Column(Modifier.fillMaxSize()) {
             TopBar()
@@ -43,7 +52,7 @@ fun HomeScreen(onStart: () -> Unit = {}) {
             SuggestionRow(AIcons.pin, "Plan a cheap weekend trip", "somewhere near Srinagar", onStart)
             Spacer(Modifier.height(30.dp))
             Spacer(Modifier.weight(1f))
-            Segmented(activeIndex = 0)
+            Segmented(activeIndex = 0, onSelect = { tab = it })
             Spacer(Modifier.height(12.dp))
             InputBar(onClick = onStart)
             Spacer(Modifier.height(22.dp))
