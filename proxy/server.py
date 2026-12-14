@@ -56,21 +56,21 @@ MAX_IMAGE_CHARS = int(os.environ.get("MAX_IMAGE_CHARS", "6000000"))
 
 # The Task tab acts on the owner's own Fo account with a key we hold server side,
 # so it is not a per-user feature. Only the accounts named here may reach it.
-# With neither list set, nobody can: the tab is closed, not shared.
-FO_OWNER_EMAILS = tuple(
-    e.strip().lower() for e in os.environ.get("FO_OWNER_EMAILS", "").split(",") if e.strip()
+# Ownership is an account id we hold, never an email address: an email is typed by
+# whoever is signing up, so an email allowlist let anyone claim it by registering
+# with the same address. With the list empty nobody can reach the tab: it is
+# closed, not shared.
+FO_OWNER_ACCOUNTS = tuple(
+    a.strip() for a in os.environ.get("FO_OWNER_ACCOUNT_IDS", "").split(",") if a.strip()
 )
-FO_OWNER_ACCOUNTS = ()  # account ids are no longer accepted; an email is the only way in
+FO_OWNER_EMAILS = ()  # retired on purpose; see above. Never decide ownership from an email.
 
 
 def is_fo_owner(account_id, record):
-    """True only for the account that owns the Fo credential behind the Task tab."""
-    if not FO_OWNER_EMAILS and not FO_OWNER_ACCOUNTS:
+    """True only for an account id we hold. Nothing a person can type grants this."""
+    if not account_id or not FO_OWNER_ACCOUNTS:
         return False
-    if account_id and account_id in FO_OWNER_ACCOUNTS:
-        return True
-    email = str((record or {}).get("email") or "").strip().lower()
-    return bool(email) and email in FO_OWNER_EMAILS
+    return account_id in FO_OWNER_ACCOUNTS
 
 STARTED_AT = time.time()
 STORE = Store()
