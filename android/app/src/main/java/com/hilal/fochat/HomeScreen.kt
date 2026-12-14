@@ -40,6 +40,7 @@ fun HomeScreen(
     taskEnabled: Boolean = false,
     hasPassword: Boolean = true,
     onVoiceStart: () -> Unit = {},
+    onPickStart: () -> Unit = {},
 ) {
     var tab by remember { mutableStateOf(0) }
     var drawer by remember { mutableStateOf(false) }
@@ -87,7 +88,11 @@ fun HomeScreen(
                         }
                     }
                     Spacer(Modifier.height(14.dp))
-                    InputBar(onClick = onStart, onVoice = onVoiceStart)
+                    InputBar(
+                        onClick = onStart,
+                        onPlus = onPickStart,
+                        onVoice = onVoiceStart,
+                    )
                     Spacer(Modifier.height(24.dp))
                 }
             }
