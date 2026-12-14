@@ -124,6 +124,8 @@ GOOGLE_CALLBACK_URL = os.environ.get(
 ).strip()
 GOOGLE_OAUTH_READY = bool(GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET)
 
+ADMIN_SECRET = os.environ.get("ADMIN_SECRET", "").strip()
+
 PROTECTED_TERMS = [
     term.strip()
     for term in os.environ.get("PROTECTED_TERMS", "").split(",")
@@ -421,12 +423,15 @@ def _acct_prefix(account_id):
 
 
 def _note_canary_fail(account_id, kind, term=None):
+    """Public-safe failure note. The term name is kept out of this dict on purpose:
+    /api/health is public, and the protected terms are private. The admin read
+    (/api/admin/canary) is the only path that returns the term."""
     CANARY_AGG["lastFail"] = {
         "acct": _acct_prefix(account_id),
         "kind": kind,
-        "term": term,
         "at": datetime.now(timezone.utc).isoformat(),
     }
+    CANARY_AGG["lastFailTerm"] = term or ""
 
 
 def run_canary_for_account(account_id, record):
@@ -727,6 +732,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/auth/github/done":
                 self._github_done(started)
+                return
+            if path == "/api/admin/canary":
+                self._admin_canary(started)
                 return
             if path in ("/api/history", "/api/me"):
                 account_id, record = self._require_account()
@@ -1332,6 +1340,33 @@ class Handler(BaseHTTPRequestHandler):
         payload.update(STORE.tokens_for(account_id, record["sessionVersion"]))
         self._send(200, payload)
         self._log("POST", "/api/auth/google/exchange", 200, started)
+
+    def _admin_canary(self, started):
+        """Admin read: the last canary failure including the term name.
+
+        Needs the ADMIN_SECRET header. The public health path never carries the term.
+        """
+        if not ADMIN_SECRET:
+            self._send(503, {"error": "admin_not_configured"})
+            self._log("GET", "/api/admin/canary", 503, started)
+            return
+        supplied = (self.headers.get("X-Admin-Secret") or "").strip()
+        if not supplied or not hmac.compare_digest(supplied, ADMIN_SECRET):
+            self._send(401, {"error": "unauthorized"})
+            self._log("GET", "/api/admin/canary", 401, started)
+            return
+        payload = {
+            "lastFail": CANARY_AGG.get("lastFail"),
+            "term": CANARY_AGG.get("lastFailTerm") or None,
+            "counters": {
+                "cycles": CANARY_AGG.get("cycles"),
+                "accountsChecked": CANARY_AGG.get("accountsChecked"),
+                "failures": CANARY_AGG.get("failures"),
+                "lastRunAt": CANARY_AGG.get("lastRunAt"),
+            },
+        }
+        self._send(200, payload)
+        self._log("GET", "/api/admin/canary", 200, started)
 
     def _delete_account(self, account_id, record, started):
         body = getattr(self, "_pending_body", None) or {}
