@@ -25,6 +25,10 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import auth
+try:
+    import providers
+except Exception:  # a broken provider layer must never stop the server booting
+    providers = None
 from memory import (
     append_turn,
     link_findings,
@@ -43,6 +47,8 @@ WAJO_MCP_URL = os.environ.get("WAJO_MCP_URL", "https://mcp.api.wajo.ai/fo")
 WAJO_API_KEY = os.environ.get("WAJO_API_KEY", "").strip()
 PORT = int(os.environ.get("PORT", "8080"))
 CHAT_DEADLINE_S = float(os.environ.get("CHAT_DEADLINE_SECONDS", "75"))
+CHAT_ENGINE = os.environ.get("CHAT_ENGINE", "fo").strip().lower()
+MAX_ANSWER_TOKENS = int(os.environ.get("MAX_ANSWER_TOKENS", "1400"))
 POLL_WAIT_S = 30
 MAX_MESSAGE_CHARS = 8000
 MIN_PASSWORD_CHARS = 8
@@ -289,6 +295,39 @@ def ask_fo(message, conversation_id):
         "wajo_turn_lost",
         "Fo replied but the message did not reach the conversation. Send it again.",
     )
+
+
+def ask_model(message_text, data, model_key, strict=False, prefix=""):
+    """One turn on our own model provider, with this account's own history and the same prefix."""
+    if providers is None or len(providers.RING) == 0:
+        raise UpstreamError(503, "chat_unconfigured", "Chat is not set up on this server yet.")
+    profile = profile_line(data) or "Nothing is known about this person beyond this conversation."
+    system = "\n".join([STRICT_INSTRUCTION if strict else INSTRUCTION, profile])
+    messages = [{"role": "system", "content": system}]
+    for turn in (data.get("turns") or [])[-12:]:
+        role = "assistant" if turn.get("role") == "assistant" else "user"
+        messages.append({"role": role, "content": str(turn.get("text") or "")[:2000]})
+    body = (prefix + "\n" + message_text) if prefix else message_text
+    messages.append({"role": "user", "content": body})
+    try:
+        text, _model_id, _key_index = providers.chat(
+            messages,
+            model_key or "auto",
+            max_tokens=MAX_ANSWER_TOKENS,
+        )
+    except providers.ProviderError as error:
+        bump("modelFailures")
+        raise UpstreamError(502, "model_unavailable", error.message)
+    return text, "complete"
+
+
+def ask_engine(message_text, data, conversation_id, model_key, strict=False, prefix=""):
+    """The one place that decides which engine answers: Fo (default) or our own models."""
+    if CHAT_ENGINE == "nvidia":
+        text, status = ask_model(message_text, data, model_key, strict=strict, prefix=prefix)
+        return text, conversation_id, status
+    prompt = build_prompt(message_text, data, strict=strict)
+    return ask_fo((prefix + "\n" + prompt) if prefix else prompt, conversation_id)
 
 
 def _turn_recorded(conversation_id, message, answer):
@@ -998,7 +1037,8 @@ class Handler(BaseHTTPRequestHandler):
         )
 
         t_upstream = time.monotonic()
-        answer, conversation_id, status = ask_fo(build_prompt(message_text, data), conversation_id)
+        model_key = str(body.get("model") or "auto").strip().lower()
+        answer, conversation_id, status = ask_engine(message_text, data, conversation_id, model_key)
         upstream_ms = int((time.monotonic() - t_upstream) * 1000)
         t_guard = time.monotonic()
         codes = evaluate(answer, data, message_text, context_text)
@@ -1009,9 +1049,13 @@ class Handler(BaseHTTPRequestHandler):
             if set(codes) - {"other_account_fact", "protected_term"}:
                 bump("patternHits")
             bump("rewrites")
-            rewritten, conversation_id, status = ask_fo(
-                REWRITE_INSTRUCTION + "\n" + build_prompt(message_text, data, strict=True),
+            rewritten, conversation_id, status = ask_engine(
+                message_text,
+                data,
                 conversation_id,
+                model_key,
+                strict=True,
+                prefix=REWRITE_INSTRUCTION,
             )
             codes_after = evaluate(rewritten, data, message_text, context_text)
             if codes_after:
@@ -1051,6 +1095,7 @@ class Handler(BaseHTTPRequestHandler):
                 },
                 "status": status,
                 "guarded": guarded,
+                "model": model_key,
             },
         )
         self._log("POST", "/api/chat", 200, started)
