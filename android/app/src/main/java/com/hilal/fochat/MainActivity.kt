@@ -88,11 +88,26 @@ class MainActivity : ComponentActivity() {
 private fun App() {
     val context = LocalContext.current
     var signedIn by remember { mutableStateOf(TokenStore.signedIn(context)) }
+    var taskEnabled by remember { mutableStateOf(false) }
+    var hasPassword by remember { mutableStateOf(true) }
     var inChat by remember { mutableStateOf(false) }
     var pendingSignup by remember { mutableStateOf<SignupResult?>(null) }
     var githubBusy by remember { mutableStateOf(false) }
     var forgot by remember { mutableStateOf(false) }
     var githubError by remember { mutableStateOf<String?>(null) }
+
+    // The Task tab acts on the owner's own Fo account, so only the owner's account sees it.
+    LaunchedEffect(signedIn) {
+        if (!signedIn) {
+            taskEnabled = false
+            return@LaunchedEffect
+        }
+        val result = withContext(Dispatchers.IO) { Api.taskAllowed(context) }
+        if (result is ApiResult.Ok) {
+            taskEnabled = result.value.task
+            hasPassword = result.value.hasPassword
+        }
+    }
 
     // A GitHub sign-in came back through the deep link: trade the code for a session.
     LaunchedEffect(pendingHandoff.value) {
@@ -124,6 +139,8 @@ private fun App() {
                 onStart = { inChat = true },
                 onOpenChat = { inChat = true },
                 onSignedOut = { signedIn = false; inChat = false },
+                taskEnabled = taskEnabled,
+                hasPassword = hasPassword,
             )
         }
         signedIn -> ChatSession(
