@@ -354,6 +354,7 @@ fun InputField(
     onValueChange: (String) -> Unit,
     placeholder: String = "Ask Asterion",
     onSend: () -> Unit = {},
+    onPlus: (() -> Unit)? = null,
     enabled: Boolean = true,
     startVoice: Boolean = false,
     onVoiceHandled: () -> Unit = {},
@@ -379,10 +380,13 @@ fun InputField(
             .padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onPlus != null) {
+            IconButtonTint(AIcons.plus, "Add a photo", onClick = onPlus)
+        }
         Box(
             Modifier
                 .weight(1f)
-                .padding(start = 16.dp, end = 6.dp),
+                .padding(start = if (onPlus != null) 6.dp else 16.dp, end = 6.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             if (value.isEmpty()) {
