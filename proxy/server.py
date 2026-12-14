@@ -901,6 +901,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/admin/canary":
                 self._admin_canary(started)
                 return
+            if path == "/api/models/vision":
+                account_id, _record = self._require_account()
+                if not account_id:
+                    return
+                self._send(200, {"ids": (providers.list_models() if providers is not None else [])})
+                self._log("GET", path, 200, started)
+                return
             if path in ("/api/history", "/api/me"):
                 account_id, record = self._require_account()
                 if not account_id:
