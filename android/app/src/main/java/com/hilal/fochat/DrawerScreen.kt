@@ -15,19 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Book
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Collections
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Image
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -35,7 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.annotation.DrawableRes
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,15 +45,15 @@ fun DrawerScreen() {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("Asterion", color = Light.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
-                IconButtonTint(Icons.Outlined.Search, "Search", Light.text, 22)
-                IconButtonTint(Icons.Outlined.Close, "Close", Light.text, 22)
+                IconButtonTint(AIcons.search, "Search", Light.text, 22)
+                IconButtonTint(AIcons.close, "Close", Light.text, 22)
             }
             Spacer(Modifier.height(18.dp))
-            DrawerRow(Icons.Outlined.Collections, "Library")
-            DrawerRow(Icons.Outlined.Image, "Images")
-            DrawerRow(Icons.Outlined.Schedule, "Scheduled")
-            DrawerRow(Icons.Outlined.School, "Students")
-            DrawerRow(Icons.Outlined.MoreHoriz, "More")
+            DrawerRow(AIcons.library, "Library")
+            DrawerRow(AIcons.image, "Images")
+            DrawerRow(AIcons.clock, "Scheduled")
+            DrawerRow(AIcons.cap, "Students")
+            DrawerRow(AIcons.more, "More")
             Spacer(Modifier.height(20.dp))
             Text("Notebooks", color = Light.textSecondary, fontSize = 13.sp)
             Spacer(Modifier.height(10.dp))
@@ -76,7 +63,7 @@ fun DrawerScreen() {
                     .padding(vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Outlined.Add, contentDescription = null, tint = Light.text, modifier = Modifier.size(22.dp))
+                AIcon(AIcons.plus, size = 22.dp)
                 Text(
                     "New notebook",
                     color = Light.text,
@@ -101,7 +88,7 @@ fun DrawerScreen() {
                         .background(Light.tile),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(Icons.Outlined.Settings, contentDescription = "Settings", tint = Light.text, modifier = Modifier.size(22.dp))
+                    AIcon(AIcons.gear, contentDescription = "Settings", size = 22.dp)
                 }
                 Spacer(Modifier.weight(1f))
                 Row(
@@ -111,7 +98,7 @@ fun DrawerScreen() {
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Outlined.Edit, contentDescription = null, tint = Light.white, modifier = Modifier.size(18.dp))
+                    AIcon(AIcons.pencil, tint = Light.white, size = 18.dp)
                     Text("Chat", color = Light.white, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
                 }
             }
@@ -120,14 +107,14 @@ fun DrawerScreen() {
 }
 
 @Composable
-private fun DrawerRow(icon: ImageVector, label: String) {
+private fun DrawerRow(@DrawableRes icon: Int, label: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(icon, contentDescription = null, tint = Light.text, modifier = Modifier.size(24.dp))
+        AIcon(icon, size = 24.dp)
         Text(label, color = Light.text, fontSize = 20.sp, modifier = Modifier.padding(start = 20.dp))
     }
 }
@@ -141,7 +128,7 @@ private fun NotebookRow(name: String, fade: Float) {
             .padding(vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(Icons.Outlined.Book, contentDescription = null, tint = Light.text, modifier = Modifier.size(22.dp))
+        AIcon(AIcons.notebook, size = 22.dp)
         Text(
             name,
             color = Light.text,
