@@ -49,6 +49,7 @@ object ModelChoice {
 /** The model card: opens under the header, white rounded card, a tick on the current one. */
 @Composable
 fun ModelPickerPanel(onPick: (String) -> Unit, onClose: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 34.dp, top = 74.dp)) {
         Column(
             modifier = Modifier
@@ -65,6 +66,7 @@ fun ModelPickerPanel(onPick: (String) -> Unit, onClose: () -> Unit) {
                         .fillMaxWidth()
                         .pressable {
                             ModelChoice.key = option.key
+                            TokenStore.setModel(context, option.key)
                             onPick(option.key)
                         }
                         .padding(start = 14.dp, end = 22.dp, top = 12.dp, bottom = 12.dp),
