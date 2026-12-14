@@ -14,6 +14,7 @@ object TokenStore {
     private const val KEY_ACCESS = "access_token"
     private const val KEY_REFRESH = "refresh_token"
     private const val KEY_EMAIL = "account_email"
+    private const val KEY_MODEL = "model"
     private const val KEY_TASK = "task_conversation"
 
     @Volatile
@@ -57,6 +58,13 @@ object TokenStore {
     }
 
     fun email(context: Context): String? = prefs(context).getString(KEY_EMAIL, null)
+
+    /** The model the person picked last. Survives a restart so a choice is never silently lost. */
+    fun model(context: Context): String = prefs(context).getString(KEY_MODEL, "auto") ?: "auto"
+
+    fun setModel(context: Context, key: String) {
+        prefs(context).edit().putString(KEY_MODEL, key).apply()
+    }
 
     fun taskConversation(context: Context): String? = prefs(context).getString(KEY_TASK, null)
 
