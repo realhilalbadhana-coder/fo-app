@@ -61,6 +61,7 @@ fun TaskTabScreen(onStart: () -> Unit = {}, onSelect: (Int) -> Unit = {}) {
                     .padding(horizontal = 26.dp)
                     .shadow(12.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
                     .background(Light.white, RoundedCornerShape(50))
+                    .pressable(onClick = onStart)
                     .padding(horizontal = 22.dp, vertical = 12.dp),
             ) {
                 Text("Explore", color = Light.heading, fontSize = 15.sp, fontWeight = FontWeight.Medium)
