@@ -26,8 +26,9 @@ object Light {
     val shadow = Color(0x0D101114)
 
     // ---- Rebuild, Dec 14 2026, read off his eight reference screenshots.
-    val gradTop = Color(0xFFFDFDFE)
-    val gradBottom = Color(0xFFD3E6F8)
+    val gradTop = Color(0xFFF9F9F9)
+    val gradBottom = Color(0xFFC4E2FC)
+    val taskGradBottom = Color(0xFF9AA2FB)
     val chatGradTop = Color(0xFFBFD9F2)
     val chatGradBottom = Color(0xFFFFFFFF)
     val ink = Color(0xFF1F1F1F)
