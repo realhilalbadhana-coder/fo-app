@@ -1378,7 +1378,7 @@ class Handler(BaseHTTPRequestHandler):
             "font-size:15px}code{display:block;margin-top:28px;font-size:13px;color:#828282;word-break:break-all}</style>"
             "<h1>Signed in with Google</h1>"
             "<p>Open the app to finish signing in. The code below is good for two minutes.</p>"
-            '<a class="button" href="dax://auth?code=%s">Open the app</a>'
+            '<a class="button" href="dax://auth?p=google&code=%s">Open the app</a>'
             "<code>%s</code>" % (safe, safe)
         ).encode()
         self.send_response(200)
