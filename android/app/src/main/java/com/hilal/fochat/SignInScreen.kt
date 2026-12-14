@@ -1,12 +1,7 @@
 package com.hilal.fochat
 
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,12 +12,18 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,17 +33,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -53,71 +53,19 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val PagePadding = 30.dp
-
-/** The page, with the reference's soft bloom rising from the bottom right. */
+/** The light page every rebuilt screen sits on: near-white at the top, pale blue at the foot. */
 @Composable
-internal fun PageBackground() {
-    // The bloom is a single radial gradient anchored at the page's bottom-right
-    // corner, sized from the real canvas so every width gets the same shape.
-    // Stop positions and alphas were fitted to the reference image's luminance
-    // (bright white core at the corner, ~0.3 alpha at 0.26 of the radius, gone by 0.65).
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Palette.page),
-    ) {
-        val w = with(LocalDensity.current) { maxWidth.toPx() }
-        val h = with(LocalDensity.current) { maxHeight.toPx() }
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .drawBehind {
-                    val radius = maxOf(h * 1.02f, w * 1.6f)
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colorStops = arrayOf(
-                                0.00f to Palette.bloomCore,
-                                0.10f to Color(0xE0FFFFFF),
-                                0.20f to Color(0x8AFFFFFF),
-                                0.27f to Color(0x4DFFFFFF),
-                                0.36f to Color(0x1FFFFFFF),
-                                0.45f to Color(0x0DFFFFFF),
-                                0.60f to Color(0x05FFFFFF),
-                                1.00f to Color(0x00FFFFFF),
-                            ),
-                            center = Offset(w, h),
-                            radius = radius,
-                        ),
-                    )
-                },
-        )
-    }
-}
-
-@Composable
-private fun WordmarkGlyph() {
+internal fun LightPageBackground() {
     Box(
-        modifier = Modifier
-            .size(19.dp)
-            .background(Palette.textPrimary, RoundedCornerShape(4.dp)),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(verticalArrangement = Arrangement.spacedBy(1.8.dp)) {
-            repeat(3) {
-                Box(
-                    modifier = Modifier
-                        .width(9.5.dp)
-                        .height(1.4.dp)
-                        .background(Palette.page),
-                )
-            }
-        }
-    }
+        Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(Light.gradTop, Light.gradBottom))),
+    )
 }
 
+/** One capsule field: white pill, soft shadow, label above it. */
 @Composable
-private fun UnderlineField(
+private fun PillField(
     label: String,
     placeholder: String,
     value: String,
@@ -125,51 +73,38 @@ private fun UnderlineField(
     isPassword: Boolean = false,
     enabled: Boolean = true,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            color = Palette.label,
-            fontSize = 13.5.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(Modifier.height(9.dp))
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            enabled = enabled,
-            singleLine = true,
-            textStyle = TextStyle(color = Palette.textPrimary, fontSize = 13.5.sp),
-            cursorBrush = SolidColor(Palette.textPrimary),
-            visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
-            keyboardOptions = KeyboardOptions(
-                keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Email,
-            ),
-            decorationBox = { inner ->
-                Box {
-                    if (value.isEmpty()) {
-                        Text(placeholder, color = Palette.placeholder, fontSize = 13.5.sp)
-                    }
-                    inner()
+    Column(Modifier.fillMaxWidth()) {
+        Text(label, color = Light.inkSoft, fontSize = 14.sp)
+        Spacer(Modifier.height(7.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 58.dp)
+                .shadow(14.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+                .background(Light.white, RoundedCornerShape(50))
+                .padding(horizontal = 22.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) {
+                    Text(placeholder, color = Light.inkSoft, fontSize = 17.sp)
                 }
-            },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.underline))
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    enabled = enabled,
+                    singleLine = true,
+                    textStyle = TextStyle(color = Light.ink, fontSize = 17.sp),
+                    cursorBrush = SolidColor(Light.ink),
+                    visualTransformation = if (isPassword) PasswordVisualTransformation() else VisualTransformation.None,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (isPassword) KeyboardType.Password else KeyboardType.Email,
+                    ),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
     }
-}
-
-@Composable
-private fun GlassPill(content: @Composable () -> Unit) {
-    Box(
-        modifier = Modifier
-            .width(86.dp)
-            .height(50.dp)
-            .background(Palette.pillTint, RoundedCornerShape(18.dp))
-            .background(Palette.pillFill, RoundedCornerShape(18.dp))
-            .border(1.dp, Palette.pillBorder, RoundedCornerShape(18.dp)),
-        contentAlignment = Alignment.Center,
-    ) { content() }
 }
 
 private val githubPathData =
@@ -180,7 +115,7 @@ private fun GoogleMark() {
     Image(
         painter = painterResource(id = R.drawable.g_logo),
         contentDescription = "Continue with Google",
-        modifier = Modifier.size(24.dp),
+        modifier = Modifier.size(26.dp),
     )
 }
 
@@ -196,22 +131,22 @@ private fun GitHubMark() {
         ).apply {
             addPath(
                 pathData = PathParser().parsePathString(githubPathData).toNodes(),
-                fill = SolidColor(Palette.textPrimary),
+                fill = SolidColor(Light.ink),
             )
         }.build()
     }
     Icon(
         painter = rememberVectorPainter(vector),
         contentDescription = "Continue with GitHub",
-        tint = Palette.textPrimary,
-        modifier = Modifier.size(24.dp),
+        tint = Light.ink,
+        modifier = Modifier.size(26.dp),
     )
 }
 
 /**
- * The sign-in screen, built to his reference: dark page with a bloom from the
- * bottom right, wordmark top-left, large heading, tight underline fields, one
- * slim gradient button, small glass pills.
+ * The sign-in screen in the light language of his eight references: our wordmark top-left,
+ * one large heading, two capsule fields, one blue button, the two sign-in marks in white circles.
+ * The careers paragraph that used to sit under the heading is gone.
  */
 @Composable
 fun SignInScreen(
@@ -225,155 +160,151 @@ fun SignInScreen(
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
+    val ready = email.isNotBlank() && password.isNotBlank() && !busy
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 700.dp
-        val topGap = if (compact) 16.dp else 30.dp
-        val logoToHeading = if (compact) 30.dp else 58.dp
-        val paraToForm = if (compact) 26.dp else 46.dp
-        val headingSize = if (compact) 32.sp else 39.sp
-        val headingLine = if (compact) 36.sp else 43.sp
-        PageBackground()
+        LightPageBackground()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .safeDrawingPadding()
                 .imePadding()
-                .padding(horizontal = PagePadding)
-                .padding(bottom = 92.dp),
+                .padding(horizontal = 26.dp)
+                .padding(bottom = 96.dp),
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState()),
             ) {
-            Spacer(Modifier.height(30.dp))
-            // His logo, at the height the reference's wordmark lockup occupies.
-            Image(
-                painter = painterResource(id = R.drawable.asterion_logo_white),
-                contentDescription = "Asterion",
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.CenterStart,
-                modifier = Modifier
-                    .padding(start = 8.dp)
-                    .height(18.dp),
-            )
-            Spacer(Modifier.height(logoToHeading))
-            Text(
-                text = Copy.heading,
-                color = Palette.textPrimary,
-                fontSize = headingSize,
-                lineHeight = headingLine,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = (-1).sp,
-            )
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = Copy.subhead,
-                modifier = Modifier.padding(end = 104.dp),
-                color = Palette.textSecondary,
-                fontSize = 11.5.sp,
-                lineHeight = 16.sp,
-            )
-            Spacer(Modifier.height(paraToForm))
-            UnderlineField(
-                label = "Email",
-                placeholder = "you@gmail.com",
-                value = email,
-                onValueChange = { email = it },
-                enabled = !busy,
-            )
-            Spacer(Modifier.height(19.dp))
-            UnderlineField(
-                label = "Password",
-                placeholder = "Enter your password",
-                value = password,
-                onValueChange = { password = it },
-                isPassword = true,
-                enabled = !busy,
-            )
-            Spacer(Modifier.height(26.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.weight(1f))
-                Text(
-                    text = "Forget password?",
-                    color = Palette.textPrimary,
-                    fontSize = 12.sp,
-                    textDecoration = TextDecoration.Underline,
-                    modifier = Modifier.clickable(enabled = !busy, onClick = onForgetPassword),
+                Spacer(Modifier.height(if (compact) 18.dp else 34.dp))
+                Image(
+                    painter = painterResource(id = R.drawable.asterion_logo_white),
+                    contentDescription = "Asterion",
+                    colorFilter = ColorFilter.tint(Light.ink),
+                    modifier = Modifier
+                        .width(104.dp)
+                        .height(15.dp),
                 )
-            }
-            error?.let {
-                Spacer(Modifier.height(10.dp))
-                Text(text = it, color = Palette.link, fontSize = 11.5.sp)
-            }
-            Spacer(Modifier.height(24.dp))
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(54.dp)
-                    .shadow(
-                        elevation = 12.dp,
-                        shape = RoundedCornerShape(12.dp),
-                        ambientColor = Palette.buttonGlow,
-                        spotColor = Palette.buttonGlow,
+                Spacer(Modifier.height(if (compact) 34.dp else 60.dp))
+                Text(
+                    text = Copy.heading,
+                    color = Light.ink,
+                    fontSize = if (compact) 32.sp else 38.sp,
+                    lineHeight = if (compact) 38.sp else 44.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-1).sp,
+                )
+                Spacer(Modifier.height(if (compact) 26.dp else 40.dp))
+                PillField(
+                    label = "Email",
+                    placeholder = "you@gmail.com",
+                    value = email,
+                    onValueChange = { email = it },
+                    enabled = !busy,
+                )
+                Spacer(Modifier.height(16.dp))
+                PillField(
+                    label = "Password",
+                    placeholder = "Enter your password",
+                    value = password,
+                    onValueChange = { password = it },
+                    isPassword = true,
+                    enabled = !busy,
+                )
+                Spacer(Modifier.height(14.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        text = "Forget password?",
+                        color = Light.ink,
+                        fontSize = 14.sp,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable(enabled = !busy, onClick = onForgetPassword),
                     )
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            listOf(Palette.buttonStart, Palette.buttonMid, Palette.buttonEnd),
-                        ),
-                        shape = RoundedCornerShape(12.dp),
+                }
+                error?.let {
+                    Spacer(Modifier.height(12.dp))
+                    Text(text = it, color = Light.danger, fontSize = 14.sp)
+                }
+                Spacer(Modifier.height(22.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(56.dp)
+                        .alpha(if (ready) 1f else 0.45f)
+                        .shadow(16.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+                        .clip(RoundedCornerShape(50))
+                        .background(Light.accent)
+                        .clickable(enabled = ready) { onSubmit(email.trim(), password) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = if (busy) "Signing in…" else "Sign in",
+                        color = Light.white,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Medium,
                     )
-                    .border(1.dp, Palette.buttonEdge, RoundedCornerShape(12.dp))
-                    .clickable(enabled = !busy && email.isNotBlank() && password.isNotBlank()) {
-                        onSubmit(email.trim(), password)
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = if (busy) "Signing in…" else "Sign in",
-                    color = Palette.textPrimary,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("New here? ", color = Light.inkSoft, fontSize = 14.sp)
+                    Text(
+                        text = "Create your profile",
+                        color = Light.accent,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        textDecoration = TextDecoration.Underline,
+                        modifier = Modifier.clickable(enabled = !busy, onClick = onCreateProfile),
+                    )
+                }
             }
-            Spacer(Modifier.height(22.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("New Here ? ", color = Palette.textPrimary, fontSize = 12.sp)
-                Text(
-                    text = "Create your Profile",
-                    color = Palette.link,
-                    fontSize = 12.sp,
-                    textDecoration = TextDecoration.Underline,
-                    modifier = Modifier.clickable(enabled = !busy, onClick = onCreateProfile),
-                )
-            }
-            Spacer(Modifier.height(20.dp))
-            }
-            Spacer(Modifier.height(18.dp))
         }
-        // The pill row spans the page, not the padded column, the way the reference does.
         Row(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .safeDrawingPadding()
-                .padding(horizontal = 30.dp, vertical = 18.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 26.dp, vertical = 20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Left slot: Google.
-            GlassPill {
-                Box(Modifier.clickable(enabled = !busy, onClick = onGoogle)) { GoogleMark() }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp)
+                    .shadow(14.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+                    .clip(RoundedCornerShape(50))
+                    .background(Light.white)
+                    .clickable(enabled = !busy, onClick = onGoogle),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GoogleMark()
+                    Spacer(Modifier.width(10.dp))
+                    Text("Google", color = Light.ink, fontSize = 16.sp)
+                }
             }
-            // Centre slot: Apple, once there is a paid Apple developer account.
-            Spacer(Modifier.width(86.dp))
-            GlassPill {
-                Box(Modifier.clickable(enabled = !busy, onClick = onGitHub)) { GitHubMark() }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp)
+                    .shadow(14.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+                    .clip(RoundedCornerShape(50))
+                    .background(Light.white)
+                    .clickable(enabled = !busy, onClick = onGitHub),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    GitHubMark()
+                    Spacer(Modifier.width(10.dp))
+                    Text("GitHub", color = Light.ink, fontSize = 16.sp)
+                }
             }
         }
     }
