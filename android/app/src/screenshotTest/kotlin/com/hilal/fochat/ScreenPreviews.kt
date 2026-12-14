@@ -150,31 +150,31 @@ fun DrawerLargeFont() {
 @Preview(name = "task-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Task320() {
-    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations)
 }
 
 @Preview(name = "task-360", widthDp = 360, heightDp = 740, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Task360() {
-    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations)
 }
 
 @Preview(name = "task-393", widthDp = 393, heightDp = 852, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Task393() {
-    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations)
 }
 
 @Preview(name = "task-430", widthDp = 430, heightDp = 932, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Task430() {
-    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations)
 }
 
 @Preview(name = "task-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
 @Composable
 fun TaskLargeFont() {
-    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations, previewConfirm = true)
+    TaskTabScreen(preview = true, previewConversations = sampleTaskConversations)
 }
 
 @Preview(name = "thread-jump", widthDp = 393, heightDp = 852, showBackground = true)
