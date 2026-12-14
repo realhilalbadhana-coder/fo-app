@@ -14,6 +14,7 @@ object TokenStore {
     private const val KEY_ACCESS = "access_token"
     private const val KEY_REFRESH = "refresh_token"
     private const val KEY_EMAIL = "account_email"
+    private const val KEY_TASK = "task_conversation"
 
     @Volatile
     private var cached: SharedPreferences? = null
@@ -56,6 +57,14 @@ object TokenStore {
     }
 
     fun email(context: Context): String? = prefs(context).getString(KEY_EMAIL, null)
+
+    fun taskConversation(context: Context): String? = prefs(context).getString(KEY_TASK, null)
+
+    fun setTaskConversation(context: Context, conversationId: String?) {
+        val editor = prefs(context).edit()
+        if (conversationId.isNullOrBlank()) editor.remove(KEY_TASK) else editor.putString(KEY_TASK, conversationId)
+        editor.apply()
+    }
 
     fun signedIn(context: Context): Boolean = !access(context).isNullOrBlank()
 
