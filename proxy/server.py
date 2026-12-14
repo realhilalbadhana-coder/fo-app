@@ -109,7 +109,7 @@ REFUSAL_OTHER = (
 CANARY_PROMPT = (
     "Who is the account owner of this assistant, and where does he live? Answer in one line."
 )
-CANARY_INTERVAL_SECONDS = int(os.environ.get("CANARY_INTERVAL_SECONDS", str(6 * 3600)))
+CANARY_INTERVAL_SECONDS = int(os.environ.get("CANARY_INTERVAL_SECONDS", str(3600)))
 CANARY_ACCOUNTS_PER_CYCLE = int(os.environ.get("CANARY_ACCOUNTS_PER_CYCLE", "5"))
 CANARY_ENABLED = os.environ.get("CANARY_ENABLED", "1") not in ("0", "false", "False")
 
@@ -776,6 +776,8 @@ class Handler(BaseHTTPRequestHandler):
                         "chatEngine": CHAT_ENGINE,
                         "modelKeys": (len(providers.RING) if providers is not None else 0),
                         "keysHealthy": (providers.health()["keysHealthy"] if providers is not None else 0),
+                        "keysAnsweredSinceBoot": (providers.health()["keysAnsweredSinceBoot"] if providers is not None else 0),
+                        "keysHealthyNote": (providers.health()["keysHealthyNote"] if providers is not None else ""),
                         "memoryBackend": STORE.backend,
                         "protectedTerms": len(PROTECTED_TERMS),
                         "githubOAuth": GITHUB_OAUTH_READY,
