@@ -219,13 +219,12 @@ fun SignInScreen(
     error: String?,
     onCreateProfile: () -> Unit,
     onForgetPassword: () -> Unit,
-    onSubmit: (email: String, password: String, remember: Boolean) -> Unit,
+    onSubmit: (email: String, password: String) -> Unit,
     onGitHub: () -> Unit,
     onGoogle: () -> Unit,
 ) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
-    var remember by remember { mutableStateOf(false) }
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val compact = maxHeight < 700.dp
@@ -295,23 +294,6 @@ fun SignInScreen(
             )
             Spacer(Modifier.height(26.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(18.dp)
-                        .border(1.dp, Palette.underline, RoundedCornerShape(3.dp))
-                        .clickable(enabled = !busy) { remember = !remember },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (remember) {
-                        Box(
-                            Modifier
-                                .size(7.dp)
-                                .background(Palette.textPrimary, RoundedCornerShape(2.dp)),
-                        )
-                    }
-                }
-                Spacer(Modifier.width(8.dp))
-                Text("Remember me", color = Palette.textPrimary, fontSize = 12.sp)
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = "Forget password?",
@@ -344,7 +326,7 @@ fun SignInScreen(
                     )
                     .border(1.dp, Palette.buttonEdge, RoundedCornerShape(12.dp))
                     .clickable(enabled = !busy && email.isNotBlank() && password.isNotBlank()) {
-                        onSubmit(email.trim(), password, remember)
+                        onSubmit(email.trim(), password)
                     },
                 contentAlignment = Alignment.Center,
             ) {
