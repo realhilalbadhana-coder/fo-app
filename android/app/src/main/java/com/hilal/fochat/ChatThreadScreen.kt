@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,7 +31,7 @@ import androidx.compose.ui.unit.sp
  * Bubble radius 20dp with 16dp padding; answer 20sp.
  */
 @Composable
-fun ChatThreadScreen() {
+fun ChatThreadScreen(showJump: Boolean = false, keyboardInset: Dp = 0.dp) {
     LightPage {
         Column(Modifier.fillMaxSize()) {
             TopBar()
@@ -72,9 +78,31 @@ fun ChatThreadScreen() {
                 )
             }
             Spacer(Modifier.height(8.dp))
-            Segmented(activeIndex = 0)
-            Spacer(Modifier.height(12.dp))
-            InputBar(placeholder = "Ask a follow up")
+            if (keyboardInset == 0.dp) {
+                Segmented(activeIndex = 0)
+                Spacer(Modifier.height(12.dp))
+            }
+            Box(Modifier.fillMaxWidth()) {
+                InputBar(
+                    placeholder = "Ask a follow up",
+                    modifier = Modifier.padding(bottom = keyboardInset),
+                )
+                if (showJump) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .offset(y = (-52).dp)
+                            .padding(end = 24.dp)
+                            .size(40.dp)
+                            .shadow(10.dp, CircleShape, ambientColor = Light.shadow, spotColor = Light.shadow)
+                            .background(Light.white, CircleShape)
+                            .clickable { },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AIcon(AIcons.arrowDown, contentDescription = "Jump to latest", tint = Light.textSecondary, size = 20.dp)
+                    }
+                }
+            }
             Spacer(Modifier.height(22.dp))
         }
     }
