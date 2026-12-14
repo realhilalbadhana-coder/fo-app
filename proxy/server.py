@@ -851,6 +851,9 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/recover":
                 self._recover(started)
                 return
+            if path == "/api/key-selftest":
+                self._key_selftest(started)
+                return
             if path == "/api/admin/delete-account":
                 self._admin_delete_account(started)
                 return
@@ -1447,6 +1450,57 @@ class Handler(BaseHTTPRequestHandler):
         }
         self._send(200, payload)
         self._log("GET", "/api/admin/canary", 200, started)
+
+    def _key_selftest(self, started):
+        """Prove the key rotation on the live server without touching the live keys.
+
+        Builds a throwaway ring: one deliberately invalid key in front of the real
+        ones from NVIDIA_KEYS, sends one tiny request through it, and reports which
+        position answered. Nothing about the production ring or the env changes.
+        Disabled unless SELFTEST_TOKEN is set; remove that variable and the route is gone.
+        """
+        expected = os.environ.get("SELFTEST_TOKEN", "").strip()
+        supplied = (self.headers.get("X-Selftest-Token") or "").strip()
+        if not expected:
+            self._send(404, {"error": "not_found"})
+            self._log("POST", "/api/key-selftest", 404, started)
+            return
+        if not supplied or not hmac.compare_digest(supplied, expected):
+            self._send(401, {"error": "unauthorized"})
+            self._log("POST", "/api/key-selftest", 401, started)
+            return
+        if providers is None or len(providers.RING) == 0:
+            self._send(503, {"error": "chat_unconfigured"})
+            self._log("POST", "/api/key-selftest", 503, started)
+            return
+        real = [providers.RING.key(i) for i in range(len(providers.RING))]
+        probe_ring = providers.KeyRing(["invalid-key-for-selftest"] + real)
+        saved = providers.RING
+        started_at = time.monotonic()
+        try:
+            providers.RING = probe_ring
+            text, _model, index = providers.chat(
+                [{"role": "user", "content": "Reply with the single word: ok"}],
+                "flash",
+                max_tokens=32,
+            )
+        except providers.ProviderError:
+            providers.RING = saved
+            self._send(502, {"ok": False, "reason": "all_failed"})
+            self._log("POST", "/api/key-selftest", 502, started)
+            return
+        finally:
+            providers.RING = saved
+        elapsed = int((time.monotonic() - started_at) * 1000)
+        self._send(200, {
+            "ok": True,
+            "answeredByKeyIndex": index,
+            "badKeyWasFirst": True,
+            "ms": elapsed,
+            "answerChars": len(text.strip()),
+            "cooledKeys": len([1 for stamp in probe_ring._cooling if stamp > time.time()]),
+        })
+        self._log("POST", "/api/key-selftest", 200, started)
 
     def _admin_delete_account(self, started):
         """Admin delete by account id, for a throwaway test account.
