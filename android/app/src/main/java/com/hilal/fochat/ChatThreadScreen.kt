@@ -298,7 +298,7 @@ fun ChatThreadScreen(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color(0x12000000))
+                        .background(Color.Transparent)
                         .clickable { picker = false },
                 )
                 ModelPickerPanel(onPick = { picker = false }, onClose = { picker = false })
