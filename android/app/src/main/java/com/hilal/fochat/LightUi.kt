@@ -39,8 +39,8 @@ fun LightPage(modifier: Modifier = Modifier, washStrength: Float = 1f, content: 
             .background(
                 Brush.verticalGradient(
                     0.22f to Color(0x00FFFFFF),
-                    0.72f to Light.pageWash.copy(alpha = 0.55f * washStrength),
-                    1f to Light.pageWash.copy(alpha = 1f * washStrength),
+                    0.72f to Light.pageWash.copy(alpha = (0.55f * washStrength).coerceIn(0f, 1f)),
+                    1f to Light.pageWash.copy(alpha = washStrength.coerceIn(0f, 1f)),
                 ),
             ),
     ) { content() }
@@ -96,7 +96,7 @@ fun IconButtonTint(@DrawableRes icon: Int, label: String, tint: Color = Light.te
 
 /** Chat / Task switch. The active label sits in a white pill with a soft shadow. */
 @Composable
-fun Segmented(activeIndex: Int = 0) {
+fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.Center,
@@ -106,6 +106,7 @@ fun Segmented(activeIndex: Int = 0) {
             val active = index == activeIndex
             Box(
                 modifier = Modifier
+                    .clickable { onSelect(index) }
                     .padding(horizontal = 2.dp)
                     .then(
                         if (active) {
