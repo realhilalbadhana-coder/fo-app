@@ -131,6 +131,11 @@ class KeyRing:
             cutoff = time.time() - window_seconds
             return sum(1 for stamp in self._last_ok if stamp >= cutoff)
 
+    def ever_answered(self):
+        """How many keys have answered since this process started."""
+        with self._lock:
+            return sum(1 for stamp in self._last_ok if stamp > 0)
+
 
 def _keys_from_env():
     raw = os.environ.get("NVIDIA_KEYS", "")
@@ -220,6 +225,10 @@ def health():
     return {
         "provider": PROVIDER_NAME,
         "keys": len(RING),
+        # Keys that answered in the last hour. It is held in memory, so it reads 0
+        # after every restart or deploy until traffic arrives; that is not an outage.
         "keysHealthy": RING.healthy_count(),
+        "keysAnsweredSinceBoot": RING.ever_answered(),
+        "keysHealthyNote": "keys that answered in the last hour; 0 right after a restart is expected",
         "models": [m["label"] for m in MODELS.values()],
     }
