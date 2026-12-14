@@ -20,6 +20,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,7 +53,38 @@ data class ThreadMessage(
     val fromUser: Boolean,
     val text: String,
     val isError: Boolean = false,
+    val image: androidx.compose.ui.graphics.ImageBitmap? = null,
 )
+
+/** Shrink the picked picture to something a model will take, and hand back a data URL. */
+private fun readPicture(
+    context: android.content.Context,
+    uri: android.net.Uri,
+): Pair<androidx.compose.ui.graphics.ImageBitmap, String>? {
+    return try {
+        val input = context.contentResolver.openInputStream(uri) ?: return null
+        val original = android.graphics.BitmapFactory.decodeStream(input)
+        input.close()
+        if (original == null) return null
+        val scale = minOf(1f, 1024f / maxOf(original.width, original.height))
+        val scaled = if (scale < 1f) {
+            android.graphics.Bitmap.createScaledBitmap(
+                original,
+                (original.width * scale).toInt().coerceAtLeast(1),
+                (original.height * scale).toInt().coerceAtLeast(1),
+                true,
+            )
+        } else {
+            original
+        }
+        val bytes = java.io.ByteArrayOutputStream()
+        scaled.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, bytes)
+        val encoded = android.util.Base64.encodeToString(bytes.toByteArray(), android.util.Base64.NO_WRAP)
+        scaled.asImageBitmap() to ("data:image/jpeg;base64," + encoded)
+    } catch (error: Exception) {
+        null
+    }
+}
 
 private val demoThread = listOf(
     ThreadMessage(id = "demo-1", fromUser = true, text = "What should I say to my landlord about the heater?"),
@@ -79,6 +113,9 @@ fun ChatThreadScreen(
     keyboardInset: Dp = 0.dp,
     startVoice: Boolean = false,
     onVoiceHandled: () -> Unit = {},
+    onAttach: (() -> Unit)? = null,
+    pendingImage: androidx.compose.ui.graphics.ImageBitmap? = null,
+    onClearImage: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -129,6 +166,39 @@ fun ChatThreadScreen(
                     }
                 }
                 Spacer(Modifier.height(18.dp))
+                pendingImage?.let { picture ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        androidx.compose.foundation.Image(
+                            bitmap = picture,
+                            contentDescription = "Picture ready to send",
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(14.dp)),
+                        )
+                        Spacer(Modifier.size(10.dp))
+                        Text(
+                            "Ready to send",
+                            color = Light.textSecondary,
+                            fontSize = 13.sp,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .pressable(onClick = onClearImage),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            AIcon(AIcons.close, contentDescription = "Remove the picture", tint = Light.textSecondary, size = 18.dp)
+                        }
+                    }
+                }
                 Box(Modifier.fillMaxWidth()) {
                     InputField(
                         value = draft,
@@ -138,6 +208,7 @@ fun ChatThreadScreen(
                         enabled = !thinking,
                         startVoice = startVoice,
                         onVoiceHandled = onVoiceHandled,
+                        onPlus = onAttach,
                         modifier = Modifier.padding(bottom = keyboardInset),
                     )
                     if (jump) {
@@ -180,16 +251,32 @@ fun ChatThreadScreen(
 private fun ThreadTurn(message: ThreadMessage, isLast: Boolean = false) {
     if (message.fromUser) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Text(
-                text = message.text,
-                color = Light.text,
-                fontSize = 17.sp,
-                lineHeight = 23.sp,
+            Column(
+                horizontalAlignment = Alignment.End,
                 modifier = Modifier
                     .widthIn(max = 290.dp)
                     .background(Light.bubble, RoundedCornerShape(22.dp))
                     .padding(16.dp),
-            )
+            ) {
+                message.image?.let { picture ->
+                    androidx.compose.foundation.Image(
+                        bitmap = picture,
+                        contentDescription = "Picture you sent",
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                        modifier = Modifier
+                            .widthIn(max = 258.dp)
+                            .heightIn(max = 258.dp)
+                            .clip(RoundedCornerShape(16.dp)),
+                    )
+                    Spacer(Modifier.height(10.dp))
+                }
+                Text(
+                    text = message.text,
+                    color = Light.text,
+                    fontSize = 17.sp,
+                    lineHeight = 23.sp,
+                )
+            }
         }
         return
     }
@@ -232,6 +319,8 @@ fun ChatSession(
     onSignedOut: () -> Unit,
     startVoice: Boolean = false,
     onVoiceHandled: () -> Unit = {},
+    startPick: Boolean = false,
+    onPickHandled: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -240,6 +329,26 @@ fun ChatSession(
     var draft by remember { mutableStateOf("") }
     var thinking by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
+    var pendingImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    var pendingPayload by remember { mutableStateOf<String?>(null) }
+    val picker = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent(),
+    ) { uri: android.net.Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        val picture = readPicture(context, uri)
+        if (picture == null) {
+            messages = messages + ThreadMessage(fromUser = false, text = "That picture could not be read.", isError = true)
+        } else {
+            pendingImage = picture.first
+            pendingPayload = picture.second
+        }
+    }
+    LaunchedEffect(startPick) {
+        if (startPick) {
+            picker.launch("image/*")
+            onPickHandled()
+        }
+    }
 
     LaunchedEffect(thinking) {
         if (!thinking) return@LaunchedEffect
@@ -251,15 +360,20 @@ fun ChatSession(
     }
 
     fun send() {
-        val text = draft.trim()
+        val picture = pendingImage
+        val payload = pendingPayload
+        val typed = draft.trim()
+        val text = typed.ifEmpty { if (picture != null) "What is in this picture?" else "" }
         if (text.isEmpty() || thinking) return
         draft = ""
-        messages = messages + ThreadMessage(fromUser = true, text = text)
+        pendingImage = null
+        pendingPayload = null
+        messages = messages + ThreadMessage(fromUser = true, text = text, image = picture)
         thinking = true
         val sentConversation = conversationId
         scope.launch {
             val result = withContext(Dispatchers.IO) {
-                Api.chat(context, text, sentConversation, ModelChoice.key)
+                Api.chat(context, text, sentConversation, ModelChoice.key, image = payload)
             }
             thinking = false
             when (result) {
@@ -285,5 +399,8 @@ fun ChatSession(
         onBack = onExit,
         startVoice = startVoice,
         onVoiceHandled = onVoiceHandled,
+        onAttach = { picker.launch("image/*") },
+        pendingImage = pendingImage,
+        onClearImage = { pendingImage = null; pendingPayload = null },
     )
 }
