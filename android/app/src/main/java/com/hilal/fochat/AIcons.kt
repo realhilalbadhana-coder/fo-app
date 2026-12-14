@@ -48,6 +48,11 @@ object AIcons {
     @DrawableRes val back = R.drawable.ic_a_back
     @DrawableRes val arrowUp = R.drawable.ic_a_arrow_up
     @DrawableRes val retry = R.drawable.ic_a_retry
+    @DrawableRes val lineFace = R.drawable.ic_line_face
+    @DrawableRes val linePerson = R.drawable.ic_line_person
+    @DrawableRes val lineMask = R.drawable.ic_line_mask
+    @DrawableRes val lineChart = R.drawable.ic_line_chart
+    @DrawableRes val lineWrench = R.drawable.ic_line_wrench
 }
 
 @Composable
