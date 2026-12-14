@@ -6,11 +6,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Edit
-import androidx.compose.material.icons.outlined.Lightbulb
-import androidx.compose.material.icons.outlined.Place
-import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -41,11 +36,11 @@ fun HomeScreen(onStart: () -> Unit = {}) {
                     .padding(horizontal = 28.dp),
             )
             Spacer(Modifier.height(44.dp))
-            SuggestionRow(Icons.Outlined.Edit, "Write a note to my landlord", "about the broken heater", onStart)
+            SuggestionRow(AIcons.pencil, "Write a note to my landlord", "about the broken heater", onStart)
             Spacer(Modifier.height(30.dp))
-            SuggestionRow(Icons.Outlined.Lightbulb, "Explain what a VPN does", "in plain language", onStart)
+            SuggestionRow(AIcons.bulb, "Explain what a VPN does", "in plain language", onStart)
             Spacer(Modifier.height(30.dp))
-            SuggestionRow(Icons.Outlined.Place, "Plan a cheap weekend trip", "somewhere near Srinagar", onStart)
+            SuggestionRow(AIcons.pin, "Plan a cheap weekend trip", "somewhere near Srinagar", onStart)
             Spacer(Modifier.height(30.dp))
             Spacer(Modifier.weight(1f))
             Segmented(activeIndex = 0)
