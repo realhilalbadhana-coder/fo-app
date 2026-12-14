@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -45,32 +46,18 @@ object ModelChoice {
         get() = options.firstOrNull { it.key == key }?.label ?: "Auto"
 }
 
-/** The picker sheet: three entries, a grey line under each, a tick on the current one. */
+/** The model card: opens under the header, white rounded card, a tick on the current one. */
 @Composable
 fun ModelPickerPanel(onPick: (String) -> Unit, onClose: () -> Unit) {
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().padding(start = 14.dp, end = 34.dp, top = 74.dp)) {
         Column(
             modifier = Modifier
-                .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp))
+                .shadow(26.dp, RoundedCornerShape(28.dp), ambientColor = Color(0x24131B2B), spotColor = Color(0x24131B2B))
+                .clip(RoundedCornerShape(28.dp))
                 .background(Light.white)
-                .padding(top = 10.dp, bottom = 26.dp),
+                .padding(vertical = 12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 38.dp, height = 4.dp)
-                    .background(Color(0xFFD8DAE0), RoundedCornerShape(50)),
-            )
-            Spacer(Modifier.height(20.dp))
-            Text(
-                "Model",
-                color = Light.textSecondary,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(horizontal = 26.dp),
-            )
-            Spacer(Modifier.height(6.dp))
             ModelChoice.options.forEach { option ->
                 val active = option.key == ModelChoice.key
                 Row(
@@ -80,26 +67,23 @@ fun ModelPickerPanel(onPick: (String) -> Unit, onClose: () -> Unit) {
                             ModelChoice.key = option.key
                             onPick(option.key)
                         }
-                        .padding(horizontal = 26.dp, vertical = 14.dp),
+                        .padding(start = 14.dp, end = 22.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterStart) {
+                        if (active) {
+                            AIcon(AIcons.tick, contentDescription = "Selected", tint = Light.ink, size = 20.dp)
+                        }
+                    }
                     Column(Modifier.weight(1f)) {
                         Text(
                             option.label,
-                            color = Light.text,
-                            fontSize = 17.sp,
+                            color = Light.ink,
+                            fontSize = 20.sp,
                             fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
                         )
-                        Text(option.line, color = Light.textSecondary, fontSize = 13.sp)
-                    }
-                    if (active) {
-                        Box(
-                            Modifier
-                                .size(9.dp)
-                                .clip(CircleShape)
-                                .background(Light.accent),
-                        )
-                        Spacer(Modifier.width(2.dp))
+                        Spacer(Modifier.height(2.dp))
+                        Text(option.line, color = Light.inkSoft, fontSize = 16.sp)
                     }
                 }
             }
