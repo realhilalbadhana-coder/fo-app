@@ -146,6 +146,20 @@ object Api {
      * Finish a GitHub sign-in. The proxy handed the app a one-time code through
      * dax://auth?code=...; this trades it for a session. The code dies on use.
      */
+    /** Where the Google button sends the browser. The proxy redirects on to Google. */
+    fun googleStartUrl(): String = "$baseUrl/api/auth/google/start"
+
+    /** Finish a Google sign-in from the one-time code the proxy handed back. */
+    fun googleExchange(context: Context, code: String): ApiResult<Unit> = guard {
+        val json = post(
+            "/api/auth/google/exchange",
+            JSONObject().put("code", code),
+            token = null,
+            readTimeoutMs = 30_000,
+        )
+        TokenStore.save(context, json.getString("accessToken"), json.getString("refreshToken"))
+    }
+
     fun githubExchange(context: Context, code: String): ApiResult<Unit> = guard {
         val json = post(
             "/api/auth/github/exchange",
