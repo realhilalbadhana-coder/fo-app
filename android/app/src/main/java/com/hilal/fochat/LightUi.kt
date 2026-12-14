@@ -72,10 +72,8 @@ fun LightPage(modifier: Modifier = Modifier, washStrength: Float = 1f, content: 
                     // White at the top, one wide soft blue glow rising from the bottom centre.
                     drawRect(
                         brush = Brush.verticalGradient(
-                            0f to Color(0xFFFFFFFF),
-                            0.22f to Color(0xFFFFFFFF),
-                            0.55f to Light.pageWash.copy(alpha = 0.40f * strength),
-                            1f to Light.pageWash.copy(alpha = 0.90f * strength),
+                            0f to Light.gradTop,
+                            1f to Light.gradBottom,
                         ),
                     )
                     drawRect(
@@ -112,7 +110,16 @@ fun TopBar(
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButtonTint(menuIcon, "Back", onClick = onMenu)
+        Box(
+            modifier = Modifier
+                .size(46.dp)
+                .shadow(12.dp, CircleShape, ambientColor = Light.shadow, spotColor = Light.shadow)
+                .background(Light.white, CircleShape)
+                .pressable(onClick = onMenu),
+            contentAlignment = Alignment.Center,
+        ) {
+            AIcon(menuIcon, contentDescription = "Menu", tint = Light.ink, size = 22.dp)
+        }
         Box(
             Modifier
                 .weight(1f)
@@ -135,14 +142,7 @@ fun TopBar(
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 if (onModel != null) {
-                    Box(
-                        Modifier
-                            .padding(start = 4.dp)
-                            .size(5.dp)
-                            .clip(CircleShape)
-                            .background(Light.accent),
-                    )
-                    AIcon(AIcons.chevronDown, tint = Light.textSecondary, size = 18.dp)
+                    AIcon(AIcons.chevronDown, tint = Light.ink, size = 16.dp, modifier = Modifier.padding(start = 3.dp))
                 }
             }
         }
