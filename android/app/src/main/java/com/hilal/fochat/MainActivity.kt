@@ -90,6 +90,7 @@ private fun App() {
     var signedIn by remember { mutableStateOf(TokenStore.signedIn(context)) }
     var taskEnabled by remember { mutableStateOf(false) }
     var hasPassword by remember { mutableStateOf(true) }
+    var voiceOnEntry by remember { mutableStateOf(false) }
     var inChat by remember { mutableStateOf(false) }
     var pendingSignup by remember { mutableStateOf<SignupResult?>(null) }
     var githubBusy by remember { mutableStateOf(false) }
@@ -141,11 +142,14 @@ private fun App() {
                 onSignedOut = { signedIn = false; inChat = false },
                 taskEnabled = taskEnabled,
                 hasPassword = hasPassword,
+                onVoiceStart = { voiceOnEntry = true; inChat = true },
             )
         }
         signedIn -> ChatSession(
             onExit = { inChat = false },
             onSignedOut = { signedIn = false; inChat = false },
+            startVoice = voiceOnEntry,
+            onVoiceHandled = { voiceOnEntry = false },
         )
         else -> {
             var authBusy by remember { mutableStateOf(false) }
