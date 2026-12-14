@@ -59,6 +59,7 @@ fun HomeScreen(
                         onMenu = { drawer = true },
                         onAvatar = { profile = true },
                         onModel = { picker = true },
+                        onNewChat = onStart,
                     )
                     Spacer(Modifier.weight(0.82f))
                     Image(
