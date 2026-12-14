@@ -2,6 +2,7 @@ package com.hilal.fochat
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 
 @Preview(name = "signin-393", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
@@ -169,4 +170,64 @@ fun Task430() {
 @Composable
 fun TaskLargeFont() {
     TaskTabScreen()
+}
+
+@Preview(name = "thread-jump", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun ThreadJump() {
+    ChatThreadScreen(showJump = true)
+}
+
+@Preview(name = "thread-keyboard", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun ThreadKeyboard() {
+    ChatThreadScreen(keyboardInset = 300.dp)
+}
+
+@Preview(name = "thread-empty", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun ThreadEmpty() {
+    ChatThreadScreen(messages = emptyList(), draft = "")
+}
+
+@Preview(name = "thread-typing", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun ThreadTyping() {
+    ChatThreadScreen(draft = "Shall I send it tonight?", thinking = true, thinkingSeconds = 3)
+}
+
+@Preview(name = "settings-393", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun Settings393() {
+    SettingsScreen(onBack = {}, onSignedOut = {})
+}
+
+@Preview(name = "recovery-393", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun Recovery393() {
+    RecoveryCodeScreen(SignupResult(accountId = "acct-demo", recoveryCode = "K7QP-3M2X-9RTV"), {})
+}
+
+@Preview(name = "library-393", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun Library393() {
+    LibraryScreen(onBack = {})
+}
+
+@Preview(name = "notebooks-320", widthDp = 320, heightDp = 640, showBackground = true)
+@Composable
+fun Notebooks320() {
+    NotebooksScreen(onBack = {})
+}
+
+@Preview(name = "forgot-393", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun Forgot393() {
+    ForgotPasswordScreen(busy = false, error = null, onBack = {}, onSubmit = { _, _, _ -> })
+}
+
+@Preview(name = "profile-393", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun Profile393() {
+    ProfileScreen(email = "hilal@example.com", onBack = {}, onOpenSettings = {})
 }
