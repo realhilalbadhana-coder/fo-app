@@ -40,8 +40,15 @@ fun PlusSheetScreen() {
                 .clip(RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp))
                 .background(Light.white)
                 .verticalScroll(rememberScrollState())
-                .padding(top = 22.dp, bottom = 26.dp),
+                .padding(top = 10.dp, bottom = 26.dp),
         ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(width = 38.dp, height = 4.dp)
+                    .background(Color(0xFFD8DAE0), RoundedCornerShape(50)),
+            )
+            Spacer(Modifier.height(18.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
