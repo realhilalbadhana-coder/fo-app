@@ -77,6 +77,8 @@ fun ChatThreadScreen(
     onBack: () -> Unit = {},
     showJump: Boolean = false,
     keyboardInset: Dp = 0.dp,
+    startVoice: Boolean = false,
+    onVoiceHandled: () -> Unit = {},
 ) {
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -134,6 +136,8 @@ fun ChatThreadScreen(
                         placeholder = "Ask a follow up",
                         onSend = onSend,
                         enabled = !thinking,
+                        startVoice = startVoice,
+                        onVoiceHandled = onVoiceHandled,
                         modifier = Modifier.padding(bottom = keyboardInset),
                     )
                     if (jump) {
@@ -223,7 +227,12 @@ private fun ThreadTurn(message: ThreadMessage, isLast: Boolean = false) {
  * [ChatThreadScreen]. This is what every route into a chat opens.
  */
 @Composable
-fun ChatSession(onExit: () -> Unit, onSignedOut: () -> Unit) {
+fun ChatSession(
+    onExit: () -> Unit,
+    onSignedOut: () -> Unit,
+    startVoice: Boolean = false,
+    onVoiceHandled: () -> Unit = {},
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var messages by remember { mutableStateOf(listOf<ThreadMessage>()) }
@@ -274,5 +283,7 @@ fun ChatSession(onExit: () -> Unit, onSignedOut: () -> Unit) {
         onDraftChange = { draft = it },
         onSend = { send() },
         onBack = onExit,
+        startVoice = startVoice,
+        onVoiceHandled = onVoiceHandled,
     )
 }
