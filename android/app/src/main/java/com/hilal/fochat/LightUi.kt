@@ -29,6 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,29 +51,60 @@ import androidx.compose.ui.unit.sp
 /** The page background: near-white with a pale blue wash rising from the bottom. */
 @Composable
 fun LightPage(modifier: Modifier = Modifier, washStrength: Float = 1f, content: @Composable () -> Unit) {
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(Light.page)
-            .background(
-                Brush.verticalGradient(
-                    0.22f to Color(0x00FFFFFF),
-                    0.72f to Light.pageWash.copy(alpha = (0.55f * washStrength).coerceIn(0f, 1f)),
-                    1f to Light.pageWash.copy(alpha = washStrength.coerceIn(0f, 1f)),
-                ),
-            ),
-    ) { content() }
+            .background(Light.page),
+    ) {
+        val w = with(LocalDensity.current) { maxWidth.toPx() }
+        val h = with(LocalDensity.current) { maxHeight.toPx() }
+        val strength = washStrength.coerceIn(0f, 1f)
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .drawBehind {
+                    // White at the top, one wide soft blue glow rising from the bottom centre.
+                    drawRect(
+                        brush = Brush.verticalGradient(
+                            0f to Color(0xFFFFFFFF),
+                            0.22f to Color(0xFFFFFFFF),
+                            0.55f to Light.pageWash.copy(alpha = 0.40f * strength),
+                            1f to Light.pageWash.copy(alpha = 0.90f * strength),
+                        ),
+                    )
+                    drawRect(
+                        brush = Brush.radialGradient(
+                            colorStops = arrayOf(
+                                0.0f to Light.glow.copy(alpha = 0.50f * strength),
+                                0.35f to Light.glow.copy(alpha = 0.26f * strength),
+                                0.70f to Light.glow.copy(alpha = 0.08f * strength),
+                                1.0f to Light.glow.copy(alpha = 0f),
+                            ),
+                            center = Offset(w * 0.5f, h * 1.02f),
+                            radius = maxOf(w * 1.6f, h),
+                        ),
+                    )
+                },
+        )
+        content()
+    }
 }
 
 @Composable
-fun TopBar(modelName: String = "Asterion 2.5 Flash", trailingAvatar: Boolean = true) {
+fun TopBar(
+    modelName: String = "Asterion 2.5 Flash",
+    trailingAvatar: Boolean = true,
+    menuIcon: Int = AIcons.menu,
+    onMenu: () -> Unit = {},
+    onAvatar: () -> Unit = {},
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButtonTint(AIcons.menu, "Menu")
+        IconButtonTint(menuIcon, "Back", onClick = onMenu)
         Box(
             Modifier
                 .weight(1f)
@@ -77,25 +114,36 @@ fun TopBar(modelName: String = "Asterion 2.5 Flash", trailingAvatar: Boolean = t
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     modelName,
-                    color = Light.textSecondary,
+                    color = Light.text,
                     fontSize = 16.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f, fill = false),
                 )
-                AIcon(AIcons.chevronDown, tint = Light.textSecondary, size = 20.dp)
+                Box(
+                    Modifier
+                        .padding(start = 4.dp)
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(Light.accent),
+                )
+                AIcon(AIcons.chevronDown, tint = Light.textSecondary, size = 18.dp)
             }
         }
-        IconButtonTint(AIcons.pencil, "New chat")
+        IconButtonTint(AIcons.pencilDotted, "New chat")
         IconButtonTint(AIcons.more, "More")
         if (trailingAvatar) {
             Box(
                 modifier = Modifier
-                    .padding(start = 4.dp, end = 4.dp)
-                    .size(28.dp)
+                    .padding(start = 2.dp, end = 6.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
-                    .background(Brush.verticalGradient(listOf(Color(0xFF9BB6F7), Color(0xFF6F92EE)))),
-            )
+                    .background(Light.avatar)
+                    .pressable(onClick = onAvatar),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("H", color = Light.textSecondary, fontSize = 13.sp)
+            }
         }
     }
 }
@@ -146,7 +194,12 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
 
 /** The floating input capsule: plus, placeholder, mic, blue waveform button. */
 @Composable
-fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}, modifier: Modifier = Modifier) {
+fun InputBar(
+    placeholder: String = "Ask Asterion",
+    onClick: () -> Unit = {},
+    onPlus: () -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
     val tap = rememberTapHaptic()
     Row(
         modifier = modifier
@@ -162,7 +215,17 @@ fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}, mod
             .padding(start = 8.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButtonTint(AIcons.plus, "Add")
+        Box(contentAlignment = Alignment.Center) {
+            IconButtonTint(AIcons.plus, "Add", onClick = onPlus)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-9).dp, y = 9.dp)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(Light.accent),
+            )
+        }
         Text(
             placeholder,
             color = Light.textSecondary,
@@ -185,25 +248,17 @@ fun InputBar(placeholder: String = "Ask Asterion", onClick: () -> Unit = {}, mod
     }
 }
 
-/** A suggestion row on the home screen: outline icon then two lines of text. */
+/** A suggestion row on the home screen: a plain outline icon then two lines of text. */
 @Composable
 fun SuggestionRow(@DrawableRes icon: Int, line1: String, line2: String, onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .pressable(onClick = onClick)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 28.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(Light.iconWell),
-            contentAlignment = Alignment.Center,
-        ) {
-            AIcon(icon, size = 20.dp)
-        }
+        AIcon(icon, size = 22.dp, tint = Light.textSecondary)
         Column(Modifier.padding(start = 18.dp)) {
             Text(line1, color = Light.text, fontSize = 16.sp, lineHeight = 21.sp)
             Text(line2, color = Light.text, fontSize = 16.sp, lineHeight = 21.sp)
@@ -251,5 +306,127 @@ fun rememberTapHaptic(): () -> Unit {
     return {
         runCatching { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
         Unit
+    }
+}
+
+/** The same capsule, but a real text field: plus, draft, then send or voice buttons. */
+@Composable
+fun InputField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String = "Ask Asterion",
+    onSend: () -> Unit = {},
+    onPlus: () -> Unit = {},
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val tap = rememberTapHaptic()
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .shadow(20.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+            .background(Light.white, RoundedCornerShape(50))
+            .heightIn(min = 56.dp)
+            .padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            IconButtonTint(AIcons.plus, "Add", onClick = onPlus)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = (-9).dp, y = 9.dp)
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(Light.accent),
+            )
+        }
+        Box(
+            Modifier
+                .weight(1f)
+                .padding(start = 6.dp, end = 6.dp),
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            if (value.isEmpty()) {
+                Text(placeholder, color = Light.textSecondary, fontSize = 17.sp)
+            }
+            androidx.compose.foundation.text.BasicTextField(
+                value = value,
+                onValueChange = onValueChange,
+                enabled = enabled,
+                textStyle = androidx.compose.ui.text.TextStyle(color = Light.text, fontSize = 17.sp),
+                maxLines = 4,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (value.isBlank()) {
+            IconButtonTint(AIcons.mic, "Voice input")
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Light.accentTint),
+                contentAlignment = Alignment.Center,
+            ) {
+                AIcon(AIcons.waveform, contentDescription = "Live", tint = Light.accent, size = 22.dp)
+            }
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Light.accentTint)
+                    .pressable { tap(); onSend() },
+                contentAlignment = Alignment.Center,
+            ) {
+                AIcon(AIcons.arrowUp, contentDescription = "Send", tint = Light.accent, size = 20.dp)
+            }
+        }
+        Spacer(Modifier.width(2.dp))
+    }
+}
+
+/** The thread's floating bar: a white circle on the left, plain model name, one white pill on the right. */
+@Composable
+fun ThreadTopBar(modelName: String = "Asterion 2.5 Flash", onBack: () -> Unit = {}) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .size(46.dp)
+                .shadow(12.dp, CircleShape, ambientColor = Light.shadow, spotColor = Light.shadow)
+                .background(Light.white, CircleShape)
+                .pressable(onClick = onBack),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AIcon(AIcons.menu, contentDescription = "Menu", tint = Light.text, size = 22.dp)
+        }
+        Text(
+            modelName,
+            color = Light.text,
+            fontSize = 16.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 86.dp),
+        )
+        Row(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .shadow(12.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+                .background(Light.white, RoundedCornerShape(50))
+                .padding(horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButtonTint(AIcons.pencilDotted, "New chat", Light.text, 22)
+            IconButtonTint(AIcons.more, "More", Light.text, 22)
+        }
     }
 }
