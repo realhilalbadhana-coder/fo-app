@@ -13,6 +13,7 @@ object TokenStore {
     private const val FILE = "fo_secure"
     private const val KEY_ACCESS = "access_token"
     private const val KEY_REFRESH = "refresh_token"
+    private const val KEY_EMAIL = "account_email"
 
     @Volatile
     private var cached: SharedPreferences? = null
@@ -49,6 +50,12 @@ object TokenStore {
     fun access(context: Context): String? = prefs(context).getString(KEY_ACCESS, null)
 
     fun refresh(context: Context): String? = prefs(context).getString(KEY_REFRESH, null)
+
+    fun setEmail(context: Context, email: String) {
+        prefs(context).edit().putString(KEY_EMAIL, email.trim()).apply()
+    }
+
+    fun email(context: Context): String? = prefs(context).getString(KEY_EMAIL, null)
 
     fun signedIn(context: Context): Boolean = !access(context).isNullOrBlank()
 
