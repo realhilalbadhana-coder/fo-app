@@ -81,6 +81,12 @@ fun Thread430() {
     ChatThreadScreen()
 }
 
+@Preview(name = "home-owner", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun HomeOwner393() {
+    HomeScreen(taskEnabled = true)
+}
+
 @Preview(name = "thread-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
 @Composable
 fun ThreadLargeFont() {
