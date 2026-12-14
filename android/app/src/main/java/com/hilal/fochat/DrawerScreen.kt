@@ -1,5 +1,7 @@
 package com.hilal.fochat
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,96 +30,147 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The drawer over a dimmed home: menu rows, a Notebooks section, and the bottom bar. */
+/** The drawer panel on its own, over whatever is behind it. */
 @Composable
-fun DrawerScreen() {
-    Box(Modifier.fillMaxSize()) {
-        HomeScreen()
-        Box(Modifier.fillMaxSize().background(Color(0x33000000)))
+fun DrawerPanel(
+    onClose: () -> Unit = {},
+    onOpenChat: (String) -> Unit = {},
+    onSettings: () -> Unit = {},
+    onOpenSection: (String) -> Unit = {},
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxHeight()
+            .width(318.dp)
+            .background(Light.white)
+            .padding(horizontal = 22.dp),
+    ) {
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Asterion", color = Light.text, fontSize = 19.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.weight(1f))
+            IconButtonTint(AIcons.search, "Search", Light.textSecondary, 22, onClick = { onOpenSection("search") })
+            IconButtonTint(AIcons.close, "Close", Light.textSecondary, 22, onClick = onClose)
+        }
+        Spacer(Modifier.height(14.dp))
         Column(
-            modifier = Modifier
-                .fillMaxHeight()
-                .width(310.dp)
-                .background(Light.white)
-                .padding(horizontal = 20.dp),
+            Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
         ) {
-            Spacer(Modifier.height(14.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Asterion", color = Light.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
-                IconButtonTint(AIcons.search, "Search", Light.text, 22)
-                IconButtonTint(AIcons.close, "Close", Light.text, 22)
-            }
-            Spacer(Modifier.height(18.dp))
-            DrawerRow(AIcons.library, "Library")
-            DrawerRow(AIcons.image, "Images")
-            DrawerRow(AIcons.clock, "Scheduled")
-            DrawerRow(AIcons.cap, "Students")
-            DrawerRow(AIcons.more, "More")
-            Spacer(Modifier.height(20.dp))
+            DrawerRow(AIcons.library, "Library") { onOpenSection("library") }
+            DrawerRow(AIcons.image, "Images") { onOpenSection("images") }
+            DrawerRow(AIcons.clock, "Scheduled") { onOpenSection("scheduled") }
+            DrawerRow(AIcons.cap, "Students") { onOpenSection("students") }
+            DrawerRow(AIcons.more, "More") { onOpenSection("more") }
+            Spacer(Modifier.height(22.dp))
             Text("Notebooks", color = Light.textSecondary, fontSize = 13.sp)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 10.dp),
+                    .pressable(onClick = { onOpenSection("notebooks") })
+                    .padding(vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                AIcon(AIcons.plus, size = 22.dp)
+                AIcon(AIcons.plus, size = 21.dp, tint = Light.textSecondary)
                 Text(
                     "New notebook",
                     color = Light.text,
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     modifier = Modifier.padding(start = 18.dp),
                 )
             }
             NotebookRow("Applications autumn", 1f)
             NotebookRow("Landlord and the heater", 1f)
-            NotebookRow("Srinagar weekend ideas", 0.45f)
+            NotebookRow("Srinagar weekend ideas", 0.5f)
+            Spacer(Modifier.height(24.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("All", color = Light.textSecondary, fontSize = 13.sp)
+                Spacer(Modifier.weight(1f))
+                AIcon(AIcons.filter, size = 18.dp, tint = Light.textSecondary)
+            }
+            Spacer(Modifier.height(4.dp))
+            ChatRow("Landlord and the broken heater") { onOpenChat("Landlord and the broken heater") }
+            ChatRow("What a VPN actually does") { onOpenChat("What a VPN actually does") }
+            ChatRow("Cheap weekend near Srinagar") { onOpenChat("Cheap weekend near Srinagar") }
+            Spacer(Modifier.height(12.dp))
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 26.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Light.tile)
+                    .pressable(onClick = onSettings),
+                contentAlignment = Alignment.Center,
+            ) {
+                AIcon(AIcons.gear, contentDescription = "Settings", size = 21.dp, tint = Light.textSecondary)
+            }
             Spacer(Modifier.weight(1f))
             Row(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 26.dp),
+                    .clip(RoundedCornerShape(50))
+                    .background(Light.accent)
+                    .pressable(onClick = onClose)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .background(Light.tile),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    AIcon(AIcons.gear, contentDescription = "Settings", size = 22.dp)
-                }
-                Spacer(Modifier.weight(1f))
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Light.accent)
-                        .pressable(onClick = {})
-                        .padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    AIcon(AIcons.pencil, tint = Light.white, size = 18.dp)
-                    Text("Chat", color = Light.white, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
-                }
+                AIcon(AIcons.pencil, tint = Light.white, size = 18.dp)
+                Text("Chat", color = Light.white, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
 }
 
+/** The drawer over a barely dimmed home, for previews. */
 @Composable
-private fun DrawerRow(@DrawableRes icon: Int, label: String) {
+fun DrawerScreen() {
+    Box(Modifier.fillMaxSize()) {
+        HomeScreen()
+        Box(Modifier.fillMaxSize().background(Color(0x12000000)))
+        DrawerPanel()
+    }
+}
+
+@Composable
+private fun ChatRow(title: String, onClick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .pressable(onClick = {})
-            .padding(vertical = 12.dp),
+            .pressable(onClick = onClick)
+            .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AIcon(icon, size = 24.dp)
-        Text(label, color = Light.text, fontSize = 20.sp, modifier = Modifier.padding(start = 20.dp))
+        Text(
+            title,
+            color = Light.textSecondary,
+            fontSize = 15.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun DrawerRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit = {}) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressable(onClick = onClick)
+            .padding(vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AIcon(icon, size = 22.dp, tint = Light.textSecondary)
+        Text(label, color = Light.text, fontSize = 19.sp, modifier = Modifier.padding(start = 20.dp))
     }
 }
 
@@ -127,10 +180,10 @@ private fun NotebookRow(name: String, fade: Float) {
         modifier = Modifier
             .fillMaxWidth()
             .alpha(fade)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AIcon(AIcons.notebook, size = 22.dp)
+        AIcon(AIcons.notebook, size = 21.dp, tint = Light.textSecondary)
         Text(
             name,
             color = Light.text,
