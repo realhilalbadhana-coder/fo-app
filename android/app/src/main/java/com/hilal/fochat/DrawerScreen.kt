@@ -95,6 +95,7 @@ fun DrawerScreen() {
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
                         .background(Light.accent)
+                        .pressable(onClick = {})
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -111,6 +112,7 @@ private fun DrawerRow(@DrawableRes icon: Int, label: String) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .pressable(onClick = {})
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
