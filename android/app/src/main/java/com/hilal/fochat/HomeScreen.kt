@@ -49,8 +49,10 @@ fun HomeScreen(
     greetingName: String = "",
     initialTab: Int = 0,
     startWithPicker: Boolean = false,
+    startDraft: String = "",
+    keyboardUp: Boolean = false,
 ) {
-    var draft by remember { mutableStateOf("") }
+    var draft by remember { mutableStateOf(startDraft) }
     val firstName = greetingName
     var tab by remember { mutableStateOf(initialTab) }
     var drawer by remember { mutableStateOf(false) }
@@ -132,6 +134,7 @@ fun HomeScreen(
                         speakLabel = tab == 0,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
+                    if (keyboardUp) Spacer(Modifier.height(300.dp))
                     Spacer(Modifier.height(20.dp))
                 }
             }
