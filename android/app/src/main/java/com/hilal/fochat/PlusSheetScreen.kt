@@ -44,7 +44,15 @@ import kotlin.math.roundToInt
 fun PlusSheetScreen() {
     Box(Modifier.fillMaxSize()) {
         HomeScreen()
-        Box(Modifier.fillMaxSize().background(Color(0x33000000)))
+        Box(Modifier.fillMaxSize().background(Color(0x12000000)))
+        PlusSheetPanel()
+    }
+}
+
+/** The sheet itself, so a screen can show it over its own content. */
+@Composable
+fun PlusSheetPanel(onClose: () -> Unit = {}) {
+    Box(Modifier.fillMaxSize()) {
         var dragY by remember { mutableFloatStateOf(0f) }
         val settledY by animateFloatAsState(dragY, spring(dampingRatio = 0.7f, stiffness = 500f), label = "sheet")
         Column(
