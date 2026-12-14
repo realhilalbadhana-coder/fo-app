@@ -62,11 +62,12 @@ fun AIcon(
     contentDescription: String? = null,
     tint: Color = Light.text,
     size: Dp = 24.dp,
+    modifier: Modifier = Modifier,
 ) {
     Icon(
         painter = painterResource(icon),
         contentDescription = contentDescription,
         tint = tint,
-        modifier = Modifier.size(size),
+        modifier = modifier.size(size),
     )
 }
