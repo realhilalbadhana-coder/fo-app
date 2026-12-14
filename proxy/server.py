@@ -1461,7 +1461,8 @@ class Handler(BaseHTTPRequestHandler):
         position answered. Nothing about the production ring or the env changes.
         Disabled unless SELFTEST_TOKEN is set; remove that variable and the route is gone.
         """
-        expected = os.environ.get("SELFTEST_TOKEN", "").strip()
+        enabled = os.environ.get("SELFTEST_ENABLED", "").strip() == "1"
+        expected = os.environ.get("SELFTEST_TOKEN", "").strip() if enabled else ""
         supplied = (self.headers.get("X-Selftest-Token") or "").strip()
         if not expected:
             self._send(404, {"error": "not_found"})
