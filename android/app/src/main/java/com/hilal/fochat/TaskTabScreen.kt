@@ -29,6 +29,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -153,15 +154,16 @@ fun TaskTabScreen(
                 ) {
                     Text(
                         "Task",
-                        color = Light.heading,
-                        fontSize = 26.sp,
+                        color = Light.ink,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
                     )
                     Text(
                         "Tell Fo what to do. It works on your own Wajo account, so it can send email, change your calendar, place calls and make purchases.",
-                        color = Light.textSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
+                        color = Light.inkSoft,
+                        fontSize = 15.sp,
+                        lineHeight = 21.sp,
                         modifier = Modifier.padding(horizontal = 24.dp),
                     )
                     Spacer(Modifier.height(18.dp))
@@ -171,11 +173,13 @@ fun TaskTabScreen(
                         modifier = Modifier
                             .padding(horizontal = 20.dp)
                             .fillMaxWidth()
-                            .background(Light.white, RoundedCornerShape(22.dp))
-                            .padding(horizontal = 18.dp, vertical = 16.dp),
+                            .shadow(16.dp, RoundedCornerShape(26.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
+                            .clip(RoundedCornerShape(26.dp))
+                            .background(Light.white)
+                            .padding(horizontal = 20.dp, vertical = 18.dp),
                     ) {
                         if (draft.isEmpty()) {
-                            Text("Tell Fo what to do", color = Light.textSecondary, fontSize = 16.sp)
+                            Text("Tell Fo what to do", color = Light.inkSoft, fontSize = 17.sp)
                         }
                         BasicTextField(
                             value = draft,
@@ -191,7 +195,7 @@ fun TaskTabScreen(
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(50))
-                                    .background(if (draft.isBlank() || sending) Light.tile else Light.accentTint)
+                                    .background(if (draft.isBlank() || sending) Light.tile else Light.accent)
                                     .pressable {
                                         if (draft.isNotBlank() && !sending) confirming = true
                                     }
@@ -199,8 +203,8 @@ fun TaskTabScreen(
                             ) {
                                 Text(
                                     if (sending) "Working…" else "Send to Fo",
-                                    color = if (draft.isBlank() || sending) Light.textSecondary else Light.accent,
-                                    fontSize = 14.sp,
+                                    color = if (draft.isBlank() || sending) Light.inkSoft else Light.white,
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.Medium,
                                 )
                             }
@@ -229,13 +233,17 @@ fun TaskTabScreen(
                         )
                     }
                     sendError?.let {
-                        Text(it, color = Light.accent, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
+                        Text(it, color = Light.danger, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
                     }
 
                     Spacer(Modifier.height(14.dp))
                     Row(
                         modifier = Modifier
+                            .padding(horizontal = 20.dp)
                             .fillMaxWidth()
+                            .shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(Light.white)
                             .pressable {
                                 if (callNote == null) {
                                     callNote = "Opening a call link…"
@@ -253,12 +261,12 @@ fun TaskTabScreen(
                                     }
                                 }
                             }
-                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                            .padding(horizontal = 20.dp, vertical = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        AIcon(AIcons.speaker, size = 20.dp, tint = Light.textSecondary)
+                        AIcon(AIcons.speaker, size = 22.dp, tint = Light.ink)
                         Column(Modifier.padding(start = 16.dp)) {
-                            Text("Talk to Fo out loud", color = Light.text, fontSize = 16.sp)
+                            Text("Talk to Fo out loud", color = Light.ink, fontSize = 17.sp)
                             callNote?.let {
                                 Text(it, color = Light.textSecondary, fontSize = 13.sp)
                             }
@@ -279,7 +287,7 @@ fun TaskTabScreen(
                     when {
                         listError != null -> Text(
                             listError!!,
-                            color = Light.accent,
+                            color = Light.danger,
                             fontSize = 13.sp,
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                         )
@@ -299,9 +307,12 @@ fun TaskTabScreen(
                         else -> list.forEach { conversation ->
                             Row(
                                 modifier = Modifier
+                                    .padding(horizontal = 20.dp, vertical = 4.dp)
                                     .fillMaxWidth()
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(Light.white)
                                     .pressable { openTranscript = conversation }
-                                    .padding(horizontal = 24.dp, vertical = 12.dp),
+                                    .padding(horizontal = 20.dp, vertical = 14.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Column(Modifier.weight(1f)) {
@@ -433,11 +444,11 @@ private fun ConfirmSendPanel(message: String, onCancel: () -> Unit, onSend: () -
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(Light.accentTint)
+                        .background(Light.accent)
                         .pressable(onClick = onSend)
                         .padding(horizontal = 20.dp, vertical = 12.dp),
                 ) {
-                    Text("Send to Fo", color = Light.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("Send to Fo", color = Light.white, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
                 Spacer(Modifier.size(10.dp))
                 Box(
