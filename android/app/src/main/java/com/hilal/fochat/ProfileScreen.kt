@@ -11,6 +11,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -27,22 +30,20 @@ import androidx.compose.ui.unit.sp
 fun ProfileScreen(email: String?, onBack: () -> Unit, onOpenSettings: () -> Unit) {
     val initial = email?.trim()?.firstOrNull()?.uppercase() ?: "A"
 
-    LightPage {
-        Column(Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButtonTint(AIcons.back, "Back", onClick = onBack)
-                Text("Profile", color = Light.text, fontSize = 17.sp, modifier = Modifier.padding(start = 4.dp))
+    Box(Modifier.fillMaxSize()) {
+        LightPageBackground()
+        Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+            Spacer(Modifier.height(18.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButtonTint(AIcons.back, "Back", Light.ink, 24, onClick = onBack)
+                Spacer(Modifier.width(6.dp))
+                Text("Profile", color = Light.ink, fontSize = 26.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
             }
             Spacer(Modifier.height(30.dp))
             Box(
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .size(78.dp)
+                    .size(88.dp)
                     .clip(CircleShape)
                     .background(Light.avatar),
                 contentAlignment = Alignment.Center,
@@ -64,22 +65,24 @@ fun ProfileScreen(email: String?, onBack: () -> Unit, onOpenSettings: () -> Unit
                 modifier = Modifier.align(Alignment.CenterHorizontally),
             )
             Spacer(Modifier.height(40.dp))
-            Row(
-                modifier = Modifier
+            Column(
+                Modifier
                     .fillMaxWidth()
+                    .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Light.white)
                     .pressable(onClick = onOpenSettings)
-                    .padding(horizontal = 26.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .padding(horizontal = 22.dp, vertical = 18.dp),
             ) {
-                Text("Account settings", color = Light.text, fontSize = 17.sp)
+                Text("Account settings", color = Light.ink, fontSize = 17.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Sign out, or delete the account and everything stored with it.",
+                    color = Light.inkSoft,
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                )
             }
-            Text(
-                "Sign out, or delete the account and everything stored with it.",
-                color = Light.textSecondary,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
-                modifier = Modifier.padding(horizontal = 26.dp),
-            )
         }
     }
 }
