@@ -12,13 +12,13 @@ import androidx.compose.ui.unit.dp
 @Preview(name = "signin-393", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun SignIn393() {
-    SignInScreen(false, null, {}, {}, { _, _, _ -> }, {}, {})
+    SignInScreen(false, null, {}, {}, { _, _ -> }, {}, {})
 }
 
 @Preview(name = "signin-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
 @Composable
 fun SignInLargeFont() {
-    SignInScreen(false, "That login and password do not match.", {}, {}, { _, _, _ -> }, {}, {})
+    SignInScreen(false, "That login and password do not match.", {}, {}, { _, _ -> }, {}, {})
 }
 
 @Preview(name = "create-profile", widthDp = 393, heightDp = 852, showBackground = true)
@@ -85,36 +85,6 @@ fun Thread430() {
 @Composable
 fun ThreadLargeFont() {
     ChatThreadScreen()
-}
-
-@Preview(name = "plus-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
-@Composable
-fun Plus320() {
-    PlusSheetScreen()
-}
-
-@Preview(name = "plus-360", widthDp = 360, heightDp = 740, fontScale = 1.0f, showBackground = true)
-@Composable
-fun Plus360() {
-    PlusSheetScreen()
-}
-
-@Preview(name = "plus-393", widthDp = 393, heightDp = 852, fontScale = 1.0f, showBackground = true)
-@Composable
-fun Plus393() {
-    PlusSheetScreen()
-}
-
-@Preview(name = "plus-430", widthDp = 430, heightDp = 932, fontScale = 1.0f, showBackground = true)
-@Composable
-fun Plus430() {
-    PlusSheetScreen()
-}
-
-@Preview(name = "plus-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
-@Composable
-fun PlusLargeFont() {
-    PlusSheetScreen()
 }
 
 @Preview(name = "drawer-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
