@@ -92,11 +92,12 @@ fun LightPage(modifier: Modifier = Modifier, washStrength: Float = 1f, content: 
 
 @Composable
 fun TopBar(
-    modelName: String = "Asterion 2.5 Flash",
+    modelName: String = ModelChoice.label,
     trailingAvatar: Boolean = true,
     menuIcon: Int = AIcons.menu,
     onMenu: () -> Unit = {},
     onAvatar: () -> Unit = {},
+    onModel: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -111,7 +112,13 @@ fun TopBar(
                 .padding(horizontal = 2.dp),
             contentAlignment = Alignment.Center,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .then(if (onModel != null) Modifier.pressable(onClick = onModel) else Modifier)
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+            ) {
                 Text(
                     modelName,
                     color = Light.text,
@@ -389,7 +396,11 @@ fun InputField(
 
 /** The thread's floating bar: a white circle on the left, plain model name, one white pill on the right. */
 @Composable
-fun ThreadTopBar(modelName: String = "Asterion 2.5 Flash", onBack: () -> Unit = {}) {
+fun ThreadTopBar(
+    modelName: String = ModelChoice.label,
+    onBack: () -> Unit = {},
+    onModel: (() -> Unit)? = null,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -415,7 +426,9 @@ fun ThreadTopBar(modelName: String = "Asterion 2.5 Flash", onBack: () -> Unit = 
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.Center)
-                .padding(horizontal = 86.dp),
+                .clip(RoundedCornerShape(50))
+                .then(if (onModel != null) Modifier.pressable(onClick = onModel) else Modifier)
+                .padding(horizontal = 86.dp, vertical = 4.dp),
         )
         Row(
             modifier = Modifier
