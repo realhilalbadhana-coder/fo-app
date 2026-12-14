@@ -160,7 +160,7 @@ def _post(path, payload, key, timeout):
         return response.status, json.loads(response.read().decode("utf-8"))
 
 
-def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, timeout=None, start_index=None):
+def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, timeout=None, start_index=None, model_id=None):
     """One completion with rotation. Returns (text, model_id, key_index).
 
     Never raises a provider-specific error to the caller: on total failure it
@@ -168,7 +168,9 @@ def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, ti
     """
     if len(RING) == 0:
         raise ProviderError("Chat is not configured on this server yet.")
-    model_id = resolve_model(model_key, messages[-1].get("content", "") if messages else "")
+    if model_id is None:
+        last = messages[-1].get("content") if messages else ""
+        model_id = resolve_model(model_key, last if isinstance(last, str) else "")
     payload = {
         "model": model_id,
         "messages": messages,
@@ -206,6 +208,42 @@ def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, ti
         return text, model_id, index
     log.warning("all_keys_failed provider=%s reason=%s keys=%d", PROVIDER_NAME, last_reason, len(RING))
     raise ProviderError()
+
+
+# Vision: the ids that can actually read a picture. Tried in order, and the one
+# that answers is remembered so the next image does not pay for the failures.
+VISION_MODELS = tuple(
+    m.strip() for m in os.environ.get("NVIDIA_VISION_MODELS", "").split(",") if m.strip()
+) or (
+    "nvidia/nemotron-nano-12b-v2-vl",
+    "meta/llama-3.2-11b-vision-instruct",
+    "meta/llama-3.2-90b-vision-instruct",
+)
+_vision_choice = {"id": None}
+
+
+def chat_vision(messages, max_tokens=1024, temperature=0.2, timeout=None):
+    """One answer about an image. Returns (text, model_id, key_index)."""
+    if len(RING) == 0:
+        raise ProviderError("Chat is not configured on this server yet.")
+    known = _vision_choice["id"]
+    order = ([known] if known else []) + [m for m in VISION_MODELS if m != known]
+    for candidate in order:
+        try:
+            text, used, index = chat(
+                messages,
+                model_id=candidate,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                timeout=timeout,
+            )
+        except ProviderError:
+            continue
+        if text.strip():
+            _vision_choice["id"] = used
+            return text, used, index
+    log.warning("all_vision_models_failed provider=%s tried=%d", PROVIDER_NAME, len(order))
+    raise ProviderError("Could not read that picture just now. Try again in a moment.")
 
 
 def _text_of(body):
