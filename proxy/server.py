@@ -898,6 +898,7 @@ class Handler(BaseHTTPRequestHandler):
                             "createdAt": record.get("createdAt"),
                             "canary": record.get("canary"),
                             "task": is_fo_owner(account_id, record),
+                            "hasPassword": bool(record.get("passwordHash")),
                         },
                     )
                     self._log("GET", path, 200, started)
@@ -1708,8 +1709,12 @@ class Handler(BaseHTTPRequestHandler):
     def _delete_account(self, account_id, record, started):
         body = getattr(self, "_pending_body", None) or {}
         password = str(body.get("password") or "")
-        if not auth.check_password(password, record.get("passwordSalt"), record.get("passwordHash")):
-            raise UpstreamError(401, "wrong_credentials", "That password does not match this account.")
+        if record.get("passwordHash"):
+            if not auth.check_password(password, record.get("passwordSalt"), record.get("passwordHash")):
+                raise UpstreamError(401, "wrong_credentials", "That password does not match this account.")
+        elif str(body.get("confirm") or "").strip().upper() != "DELETE":
+            # A GitHub or Google account has no password to type, so it says the word instead.
+            raise UpstreamError(400, "confirm_required", "Type DELETE to confirm.")
         result = STORE.delete_account(account_id)
         self._send(200, result)
         self._log("POST", "/api/delete-account", 200, started)
