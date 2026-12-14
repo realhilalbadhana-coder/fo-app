@@ -36,7 +36,7 @@ object ModelChoice {
     val options = listOf(
         Option("auto", "Auto", "Picks the right one for each message"),
         Option("nemotron-3-ultra", "Nemotron 3 Ultra", "Deepest answers, takes longer"),
-        Option("mistral-large", "Mistral Large", "Quick, good for everyday questions"),
+        Option("flash", "Flash", "Answers in about a second"),
     )
 
     var key by mutableStateOf("auto")
