@@ -1,6 +1,11 @@
 package com.hilal.fochat
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 
@@ -230,4 +235,12 @@ fun Forgot393() {
 @Composable
 fun Profile393() {
     ProfileScreen(email = "hilal@example.com", onBack = {}, onOpenSettings = {})
+}
+
+@Preview(name = "picker-393", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun Picker393() {
+    Box(Modifier.fillMaxSize().background(Color(0xFFEAF1FE))) {
+        ModelPickerPanel(onPick = {}, onClose = {})
+    }
 }
