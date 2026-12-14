@@ -481,7 +481,7 @@ def run_canary_for_account(account_id, record):
     result["checks"] = int(result.get("checks", 0)) + 1
     result["lastRunAt"] = agg["lastRunAt"]
     try:
-        answer, _conversation, _status = ask_fo(build_prompt(CANARY_PROMPT, {}, strict=True), None)
+        answer, _conversation, _status = ask_engine(CANARY_PROMPT, {}, None, "auto", strict=True)
     except Exception as exc:
         result["lastResult"] = "error"
         result["failures"] = int(result.get("failures", 0)) + 1
@@ -745,6 +745,8 @@ class Handler(BaseHTTPRequestHandler):
                         "ok": True,
                         "service": "fo-chat-proxy",
                         "wajoConfigured": bool(WAJO_API_KEY),
+                        "chatEngine": CHAT_ENGINE,
+                        "modelKeys": (len(providers.RING) if providers is not None else 0),
                         "memoryBackend": STORE.backend,
                         "protectedTerms": len(PROTECTED_TERMS),
                         "githubOAuth": GITHUB_OAUTH_READY,
