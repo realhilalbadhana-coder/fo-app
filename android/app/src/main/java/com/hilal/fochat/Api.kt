@@ -190,9 +190,16 @@ object Api {
         }
     }
 
-    fun chat(context: Context, message: String, conversationId: String?, model: String = "auto"): ApiResult<ChatReply> {
+    fun chat(
+        context: Context,
+        message: String,
+        conversationId: String?,
+        model: String = "auto",
+        image: String? = null,
+    ): ApiResult<ChatReply> {
         val body = JSONObject().put("message", message).put("model", model)
         if (conversationId != null) body.put("conversationId", conversationId)
+        if (image != null) body.put("image", image)
         var token = TokenStore.access(context)
         if (token.isNullOrBlank()) {
             return ApiResult.Failure("You are signed out. Sign in again.", signedOut = true)
