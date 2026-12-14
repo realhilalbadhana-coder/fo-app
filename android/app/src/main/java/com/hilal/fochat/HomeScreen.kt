@@ -48,6 +48,7 @@ fun HomeScreen(
     onSendTask: (String) -> Unit = {},
     greetingName: String = "",
     initialTab: Int = 0,
+    startWithPicker: Boolean = false,
 ) {
     var draft by remember { mutableStateOf("") }
     val firstName = greetingName
@@ -56,7 +57,7 @@ fun HomeScreen(
     var settings by remember { mutableStateOf(false) }
     var section by remember { mutableStateOf<String?>(null) }
     var profile by remember { mutableStateOf(false) }
-    var picker by remember { mutableStateOf(false) }
+    var picker by remember { mutableStateOf(startWithPicker) }
     var more by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize()) {
@@ -156,7 +157,7 @@ fun HomeScreen(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color(0x12000000))
+                    .background(Color(0x08000000))
                     .clickable { drawer = false },
             )
             DrawerPanel(
@@ -180,7 +181,7 @@ fun HomeScreen(
             Box(
                 Modifier
                     .fillMaxSize()
-                    .background(Color(0x12000000))
+                    .background(Color.Transparent)
                     .clickable { picker = false },
             )
             ModelPickerPanel(onPick = { picker = false }, onClose = { picker = false })
