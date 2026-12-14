@@ -48,6 +48,7 @@ object AIcons {
     @DrawableRes val back = R.drawable.ic_a_back
     @DrawableRes val arrowUp = R.drawable.ic_a_arrow_up
     @DrawableRes val retry = R.drawable.ic_a_retry
+    @DrawableRes val tick = R.drawable.ic_a_tick
     @DrawableRes val lineFace = R.drawable.ic_line_face
     @DrawableRes val linePerson = R.drawable.ic_line_person
     @DrawableRes val lineMask = R.drawable.ic_line_mask
