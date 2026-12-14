@@ -289,11 +289,11 @@ fun Composer(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(Light.chipBlue)
+                    .background(Light.accent)
                     .pressable { tap(); onSend() },
                 contentAlignment = Alignment.Center,
             ) {
-                AIcon(AIcons.arrowUp, contentDescription = "Send", tint = Light.ink, size = 22.dp)
+                AIcon(AIcons.arrowUp, contentDescription = "Send", tint = Light.white, size = 22.dp)
             }
         }
     }
