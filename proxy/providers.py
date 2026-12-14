@@ -1,0 +1,201 @@
+"""Model provider with key rotation.
+
+One provider only: NVIDIA NIM (integrate.api.nvidia.com). Keys come from the
+environment as a comma list (NVIDIA_KEYS); a key is never written to a log, a
+response or an exception message. When a key fails with an auth, rate-limit or
+server error, or times out, it goes into a short cooldown and the next key takes
+the request. The caller sees one answer or one generic failure.
+"""
+
+import json
+import logging
+import os
+import threading
+import time
+import urllib.error
+import urllib.request
+
+PROVIDER_NAME = "nvidia"
+BASE_URL = os.environ.get("NVIDIA_BASE_URL", "https://integrate.api.nvidia.com/v1").rstrip("/")
+COOLDOWN_SECONDS = int(os.environ.get("KEY_COOLDOWN_SECONDS", "60"))
+TIMEOUT_SECONDS = float(os.environ.get("MODEL_TIMEOUT_SECONDS", "60"))
+RETRY_STATUSES = {401, 403, 408, 429, 500, 502, 503, 504}
+
+log = logging.getLogger("providers")
+
+
+class ProviderError(Exception):
+    """Raised when every key failed. The message is safe to show a user."""
+
+    def __init__(self, message="Could not get an answer just now. Try again in a moment."):
+        super().__init__(message)
+        self.message = message
+
+
+# Model ids exactly as NVIDIA names them. "auto" is ours, not a model.
+MODELS = {
+    "auto": {"id": None, "label": "Auto"},
+    "nemotron-3-ultra": {"id": "nvidia/nemotron-3-ultra-550b-a55b", "label": "Nemotron 3 Ultra"},
+    "mistral-large": {"id": "mistralai/mistral-large-4-1t-a52b", "label": "Mistral Large"},
+}
+DEFAULT_MODEL = "nemotron-3-ultra"
+AUTO_FALLBACK = "nemotron-3-ultra"
+
+
+def model_choices():
+    """What the picker shows: Auto first, then the named models."""
+    return [{"key": k, "label": v["label"]} for k, v in MODELS.items()]
+
+
+def resolve_model(requested, message=""):
+    """Turn a picker key into a model id. Auto decides per message."""
+    key = (requested or "").strip().lower()
+    if key not in MODELS:
+        key = DEFAULT_MODEL
+    if key == "auto":
+        return MODELS[pick_auto(message)]["id"]
+    return MODELS[key]["id"]
+
+
+def pick_auto(message=""):
+    """Cheap, deterministic routing. No extra call, no provider name shown."""
+    text = (message or "").strip()
+    words = len(text.split())
+    code_markers = ("```", "def ", "class ", "function", "SELECT ", "{", "};", "import ")
+    if any(marker in text for marker in code_markers) and words > 6:
+        return "nemotron-3-ultra"
+    if words > 220:
+        return "nemotron-3-ultra"
+    if words <= 12 and not any(ch.isdigit() for ch in text):
+        return "mistral-large"
+    return AUTO_FALLBACK
+
+
+class KeyRing:
+    """Ordered rotation across keys with a per-key cooldown."""
+
+    def __init__(self, keys):
+        self._keys = [k.strip() for k in keys if k and k.strip()]
+        self._cooling = [0.0] * len(self._keys)
+        self._lock = threading.Lock()
+
+    def __len__(self):
+        return len(self._keys)
+
+    def order(self):
+        """Ready keys first, then cooling ones oldest-first, so a full cooldown never blocks a request."""
+        with self._lock:
+            now = time.time()
+            ready = [i for i in range(len(self._keys)) if self._cooling[i] <= now]
+            cooling = sorted(
+                [i for i in range(len(self._keys)) if self._cooling[i] > now],
+                key=lambda i: self._cooling[i],
+            )
+            return ready + cooling
+
+    def key(self, index):
+        return self._keys[index]
+
+    def cool(self, index, reason):
+        with self._lock:
+            self._cooling[index] = time.time() + COOLDOWN_SECONDS
+        log.warning(
+            "key_rotated provider=%s keyIndex=%d reason=%s cooldown=%ds",
+            PROVIDER_NAME, index, reason, COOLDOWN_SECONDS,
+        )
+
+    def succeed(self, index):
+        with self._lock:
+            self._cooling[index] = 0.0
+
+
+def _keys_from_env():
+    raw = os.environ.get("NVIDIA_KEYS", "")
+    return [part for part in raw.split(",") if part.strip()]
+
+
+RING = KeyRing(_keys_from_env())
+
+
+def _post(path, payload, key, timeout):
+    request = urllib.request.Request(
+        BASE_URL + path,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": "Bearer " + key,
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        return response.status, json.loads(response.read().decode("utf-8"))
+
+
+def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, timeout=None):
+    """One completion with rotation. Returns (text, model_id, key_index).
+
+    Never raises a provider-specific error to the caller: on total failure it
+    raises ProviderError with a generic message.
+    """
+    if len(RING) == 0:
+        raise ProviderError("Chat is not configured on this server yet.")
+    model_id = resolve_model(model_key, messages[-1].get("content", "") if messages else "")
+    payload = {
+        "model": model_id,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+    }
+    last_reason = "unknown"
+    for index in RING.order():
+        try:
+            status, body = _post("/chat/completions", payload, RING.key(index), timeout or TIMEOUT_SECONDS)
+        except urllib.error.HTTPError as error:
+            last_reason = "http_%d" % error.code
+            if error.code in RETRY_STATUSES:
+                RING.cool(index, last_reason)
+                continue
+            raise ProviderError()
+        except (urllib.error.URLError, TimeoutError, OSError):
+            last_reason = "timeout"
+            RING.cool(index, last_reason)
+            continue
+        except ValueError:
+            last_reason = "bad_json"
+            RING.cool(index, last_reason)
+            continue
+        if status >= 400:
+            last_reason = "http_%d" % status
+            RING.cool(index, last_reason)
+            continue
+        text = _text_of(body)
+        if not text:
+            last_reason = "empty"
+            RING.cool(index, last_reason)
+            continue
+        RING.succeed(index)
+        return text, model_id, index
+    log.warning("all_keys_failed provider=%s reason=%s keys=%d", PROVIDER_NAME, last_reason, len(RING))
+    raise ProviderError()
+
+
+def _text_of(body):
+    choices = body.get("choices") or []
+    if not choices:
+        return ""
+    message = choices[0].get("message") or {}
+    content = (message.get("content") or "").strip()
+    if content:
+        return content
+    # Reasoning models can spend the whole budget before writing an answer.
+    return (message.get("reasoning_content") or "").strip()
+
+
+def health():
+    """What /api/health may show: counts and flags, never a key."""
+    return {
+        "provider": PROVIDER_NAME,
+        "keys": len(RING),
+        "models": [m["label"] for m in MODELS.values()],
+    }
