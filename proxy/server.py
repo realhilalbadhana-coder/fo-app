@@ -964,6 +964,13 @@ class Handler(BaseHTTPRequestHandler):
                 query = urllib.parse.parse_qs((self.path or "").split("?", 1)[-1])
                 conversation_id = (query.get("id") or [""])[0].strip()
                 if not conversation_id:
+                    # The app sends the id in the body; accept either place.
+                    try:
+                        body = self._read_json() or {}
+                    except Exception:
+                        body = {}
+                    conversation_id = str(body.get("id") or "").strip()
+                if not conversation_id:
                     raise UpstreamError(400, "bad_request", "id is required.")
                 self._send(200, {"turns": fo_transcript(conversation_id)})
                 self._log("GET", path, 200, started)
