@@ -60,37 +60,43 @@ fun HomeLargeFont() {
 @Preview(name = "thread-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Thread320() {
-    ChatThreadScreen()
+    ChatThreadScreen(onAttach = {})
 }
 
 @Preview(name = "thread-360", widthDp = 360, heightDp = 740, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Thread360() {
-    ChatThreadScreen()
+    ChatThreadScreen(onAttach = {})
 }
 
 @Preview(name = "thread-393", widthDp = 393, heightDp = 852, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Thread393() {
-    ChatThreadScreen()
+    ChatThreadScreen(onAttach = {})
 }
 
 @Preview(name = "thread-430", widthDp = 430, heightDp = 932, fontScale = 1.0f, showBackground = true)
 @Composable
 fun Thread430() {
-    ChatThreadScreen()
+    ChatThreadScreen(onAttach = {})
+}
+
+@Preview(name = "home-task", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun HomeTask393() {
+    HomeScreen(taskEnabled = true, greetingName = "Hilal", initialTab = 1)
 }
 
 @Preview(name = "home-owner", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun HomeOwner393() {
-    HomeScreen(taskEnabled = true)
+    HomeScreen(taskEnabled = true, greetingName = "Hilal")
 }
 
 @Preview(name = "thread-large-font", widthDp = 360, heightDp = 740, fontScale = 1.3f, showBackground = true)
 @Composable
 fun ThreadLargeFont() {
-    ChatThreadScreen()
+    ChatThreadScreen(onAttach = {})
 }
 
 @Preview(name = "drawer-320", widthDp = 320, heightDp = 640, fontScale = 1.0f, showBackground = true)
