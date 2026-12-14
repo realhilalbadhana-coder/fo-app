@@ -321,6 +321,26 @@ def ask_model(message_text, data, model_key, strict=False, prefix=""):
     return text, "complete"
 
 
+def ask_canary(message_text):
+    """The canary turn: same engine as chat, on this cycle's key."""
+    if CHAT_ENGINE == "nvidia":
+        if providers is None or len(providers.RING) == 0:
+            raise UpstreamError(503, "chat_unconfigured", "Chat is not set up on this server yet.")
+        system = "\n".join([STRICT_INSTRUCTION, "Nothing is known about this person beyond this conversation."])
+        messages = [{"role": "system", "content": system}, {"role": "user", "content": message_text}]
+        try:
+            text, _model_id, _key_index = providers.chat(
+                messages,
+                "auto",
+                max_tokens=MAX_ANSWER_TOKENS,
+                start_index=_canary_key_index(),
+            )
+        except providers.ProviderError as error:
+            raise UpstreamError(502, "model_unavailable", error.message)
+        return text, None, "complete"
+    return ask_fo(build_prompt(message_text, {}, strict=True), None)
+
+
 def ask_engine(message_text, data, conversation_id, model_key, strict=False, prefix=""):
     """The one place that decides which engine answers: Fo (default) or our own models."""
     if CHAT_ENGINE == "nvidia":
@@ -473,6 +493,13 @@ def _note_canary_fail(account_id, kind, term=None):
     CANARY_AGG["lastFailTerm"] = term or ""
 
 
+def _canary_key_index():
+    """Which key this canary cycle should probe, so a dead key is found before he finds it."""
+    if providers is None or len(providers.RING) == 0:
+        return None
+    return int(CANARY_AGG.get("cycles", 0)) % len(providers.RING)
+
+
 def run_canary_for_account(account_id, record):
     agg = CANARY_AGG
     agg["accountsChecked"] += 1
@@ -481,7 +508,7 @@ def run_canary_for_account(account_id, record):
     result["checks"] = int(result.get("checks", 0)) + 1
     result["lastRunAt"] = agg["lastRunAt"]
     try:
-        answer, _conversation, _status = ask_engine(CANARY_PROMPT, {}, None, "auto", strict=True)
+        answer, _conversation, _status = ask_canary(CANARY_PROMPT)
     except Exception as exc:
         result["lastResult"] = "error"
         result["failures"] = int(result.get("failures", 0)) + 1
@@ -747,6 +774,7 @@ class Handler(BaseHTTPRequestHandler):
                         "wajoConfigured": bool(WAJO_API_KEY),
                         "chatEngine": CHAT_ENGINE,
                         "modelKeys": (len(providers.RING) if providers is not None else 0),
+                        "keysHealthy": (providers.health()["keysHealthy"] if providers is not None else 0),
                         "memoryBackend": STORE.backend,
                         "protectedTerms": len(PROTECTED_TERMS),
                         "githubOAuth": GITHUB_OAUTH_READY,
@@ -821,6 +849,9 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if path == "/api/recover":
                 self._recover(started)
+                return
+            if path == "/api/admin/delete-account":
+                self._admin_delete_account(started)
                 return
             if path == "/api/delete-account":
                 self._pending_body = self._read_json()
@@ -1414,6 +1445,29 @@ class Handler(BaseHTTPRequestHandler):
         }
         self._send(200, payload)
         self._log("GET", "/api/admin/canary", 200, started)
+
+    def _admin_delete_account(self, started):
+        """Admin delete by account id, for a throwaway test account.
+
+        Needs the ADMIN_SECRET header. It deletes the account and everything stored
+        with it, exactly like the user-facing delete, without the password.
+        """
+        if not ADMIN_SECRET:
+            self._send(503, {"error": "admin_not_configured"})
+            self._log("POST", "/api/admin/delete-account", 503, started)
+            return
+        supplied = (self.headers.get("X-Admin-Secret") or "").strip()
+        if not supplied or not hmac.compare_digest(supplied, ADMIN_SECRET):
+            self._send(401, {"error": "unauthorized"})
+            self._log("POST", "/api/admin/delete-account", 401, started)
+            return
+        body = self._read_json()
+        account_id = str(body.get("accountId") or "").strip()
+        if not account_id:
+            raise UpstreamError(400, "bad_request", "accountId is required.")
+        result = STORE.delete_account(account_id)
+        self._send(200, {"deleted": True, "accountId": account_id, "result": result})
+        self._log("POST", "/api/admin/delete-account", 200, started)
 
     def _delete_account(self, account_id, record, started):
         body = getattr(self, "_pending_body", None) or {}
