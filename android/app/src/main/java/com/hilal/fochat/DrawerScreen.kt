@@ -81,9 +81,6 @@ fun DrawerPanel(
                     modifier = Modifier.padding(start = 18.dp),
                 )
             }
-            NotebookRow("Applications autumn", 1f)
-            NotebookRow("Landlord and the heater", 1f)
-            NotebookRow("Srinagar weekend ideas", 0.5f)
             Spacer(Modifier.height(24.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -94,9 +91,12 @@ fun DrawerPanel(
                 AIcon(AIcons.filter, size = 18.dp, tint = Light.textSecondary)
             }
             Spacer(Modifier.height(4.dp))
-            ChatRow("Landlord and the broken heater") { onOpenChat("Landlord and the broken heater") }
-            ChatRow("What a VPN actually does") { onOpenChat("What a VPN actually does") }
-            ChatRow("Cheap weekend near Srinagar") { onOpenChat("Cheap weekend near Srinagar") }
+            Text(
+                "Your chats will show up here.",
+                color = Light.textSecondary,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
             Spacer(Modifier.height(12.dp))
         }
         Row(
@@ -141,24 +141,6 @@ fun DrawerScreen() {
     }
 }
 
-@Composable
-private fun ChatRow(title: String, onClick: () -> Unit = {}) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .pressable(onClick = onClick)
-            .padding(vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            title,
-            color = Light.textSecondary,
-            fontSize = 15.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-    }
-}
 
 @Composable
 private fun DrawerRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit = {}) {
@@ -174,23 +156,3 @@ private fun DrawerRow(@DrawableRes icon: Int, label: String, onClick: () -> Unit
     }
 }
 
-@Composable
-private fun NotebookRow(name: String, fade: Float) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(fade)
-            .padding(vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        AIcon(AIcons.notebook, size = 21.dp, tint = Light.textSecondary)
-        Text(
-            name,
-            color = Light.text,
-            fontSize = 16.sp,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 18.dp),
-        )
-    }
-}
