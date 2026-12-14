@@ -65,7 +65,7 @@ internal fun LightPageBackground() {
 
 /** One capsule field: white pill, soft shadow, label above it. */
 @Composable
-private fun PillField(
+internal fun PillField(
     label: String,
     placeholder: String,
     value: String,
@@ -307,5 +307,62 @@ fun SignInScreen(
                 }
             }
         }
+    }
+}
+
+
+/** The wordmark, drawn in ink on the light page. */
+@Composable
+internal fun AuthWordmark() {
+    Image(
+        painter = painterResource(id = R.drawable.asterion_logo_white),
+        contentDescription = "Asterion",
+        colorFilter = ColorFilter.tint(Light.ink),
+        modifier = Modifier
+            .width(104.dp)
+            .height(15.dp),
+    )
+}
+
+/** One large heading, the same size on every auth screen. */
+@Composable
+internal fun AuthTitle(text: String, compact: Boolean = false) {
+    Text(
+        text = text,
+        color = Light.ink,
+        fontSize = if (compact) 30.sp else 36.sp,
+        lineHeight = if (compact) 36.sp else 42.sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = (-1).sp,
+    )
+}
+
+/** The grey line under a heading. */
+@Composable
+internal fun AuthNote(text: String) {
+    Text(
+        text = text,
+        color = Light.inkSoft,
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
+        modifier = Modifier.padding(end = 14.dp),
+    )
+}
+
+/** The one blue button every auth screen uses. */
+@Composable
+internal fun AuthButton(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .shadow(16.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+            .clip(RoundedCornerShape(50))
+            .background(Light.accent)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(text, color = Light.white, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     }
 }
