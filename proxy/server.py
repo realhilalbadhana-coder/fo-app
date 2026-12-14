@@ -53,6 +53,26 @@ POLL_WAIT_S = 30
 MAX_MESSAGE_CHARS = 8000
 MIN_PASSWORD_CHARS = 8
 
+# The Task tab acts on the owner's own Fo account with a key we hold server side,
+# so it is not a per-user feature. Only the accounts named here may reach it.
+# With neither list set, nobody can: the tab is closed, not shared.
+FO_OWNER_EMAILS = tuple(
+    e.strip().lower() for e in os.environ.get("FO_OWNER_EMAILS", "").split(",") if e.strip()
+)
+FO_OWNER_ACCOUNTS = tuple(
+    a.strip() for a in os.environ.get("FO_OWNER_ACCOUNTS", "").split(",") if a.strip()
+)
+
+
+def is_fo_owner(account_id, record):
+    """True only for the account that owns the Fo credential behind the Task tab."""
+    if not FO_OWNER_EMAILS and not FO_OWNER_ACCOUNTS:
+        return False
+    if account_id and account_id in FO_OWNER_ACCOUNTS:
+        return True
+    email = str((record or {}).get("email") or "").strip().lower()
+    return bool(email) and email in FO_OWNER_EMAILS
+
 STARTED_AT = time.time()
 STORE = Store()
 
@@ -803,6 +823,18 @@ class Handler(BaseHTTPRequestHandler):
             return None, None
         return account_id, record
 
+    def _require_owner(self):
+        """The Task routes: a valid session is not enough, it must be the owner."""
+        account_id, record = self._require_account()
+        if not account_id:
+            return None, None
+        if not is_fo_owner(account_id, record):
+            bump("taskDenied")
+            print("[task-denied] account=%s" % account_id, flush=True)
+            self._error(403, "not_owner", "The task tab works only on the owner account.")
+            return None, None
+        return account_id, record
+
     def do_GET(self):
         started = time.monotonic()
         path = (self.path or "").split("?")[0]
@@ -821,7 +853,9 @@ class Handler(BaseHTTPRequestHandler):
                         "keysHealthyNote": (providers.health()["keysHealthyNote"] if providers is not None else ""),
                         "memoryBackend": STORE.backend,
                         "protectedTerms": len(PROTECTED_TERMS),
-                        "githubOAuth": GITHUB_OAUTH_READY,
+                        "taskRoutes": "owner-only",
+                        "foOwnerConfigured": bool(FO_OWNER_EMAILS or FO_OWNER_ACCOUNTS),
+                        "githubOAuth": bool(GITHUB_CLIENT_ID),
                         "googleOAuth": GOOGLE_OAUTH_READY,
                         "clientIpMode": "xff-last",
                         "uptimeSeconds": int(time.time() - STARTED_AT),
@@ -863,6 +897,7 @@ class Handler(BaseHTTPRequestHandler):
                             "email": _mask_email(record.get("email")),
                             "createdAt": record.get("createdAt"),
                             "canary": record.get("canary"),
+                            "task": is_fo_owner(account_id, record),
                         },
                     )
                     self._log("GET", path, 200, started)
@@ -895,7 +930,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._recover(started)
                 return
             if path == "/api/task/conversations":
-                account_id, _record = self._require_account()
+                account_id, _record = self._require_owner()
                 if not account_id:
                     self._log("GET", path, 401, started)
                     return
@@ -903,7 +938,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._log("GET", path, 200, started)
                 return
             if path == "/api/task/conversation":
-                account_id, _record = self._require_account()
+                account_id, _record = self._require_owner()
                 if not account_id:
                     self._log("GET", path, 401, started)
                     return
@@ -918,7 +953,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._key_selftest(started)
                 return
             if path == "/api/task/conversations" or path == "/api/task/conversation":
-                account_id, _record = self._require_account()
+                account_id, _record = self._require_owner()
                 if not account_id:
                     self._log("POST", path, 401, started)
                     return
@@ -933,7 +968,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._log("POST", path, 200, started)
                 return
             if path == "/api/task/call":
-                account_id, _record = self._require_account()
+                account_id, _record = self._require_owner()
                 if not account_id:
                     self._log("POST", path, 401, started)
                     return
@@ -956,7 +991,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._log("POST", path, 200, started)
                 return
             if path == "/api/task/send":
-                account_id, _record = self._require_account()
+                account_id, _record = self._require_owner()
                 if not account_id:
                     self._log("POST", path, 401, started)
                     return
@@ -981,7 +1016,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._log("POST", path, 200, started)
                 return
             if path == "/api/task/reply":
-                account_id, _record = self._require_account()
+                account_id, _record = self._require_owner()
                 if not account_id:
                     self._log("POST", path, 401, started)
                     return
