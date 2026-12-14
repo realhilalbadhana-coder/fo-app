@@ -60,9 +60,7 @@ MAX_IMAGE_CHARS = int(os.environ.get("MAX_IMAGE_CHARS", "6000000"))
 FO_OWNER_EMAILS = tuple(
     e.strip().lower() for e in os.environ.get("FO_OWNER_EMAILS", "").split(",") if e.strip()
 )
-FO_OWNER_ACCOUNTS = tuple(
-    a.strip() for a in os.environ.get("FO_OWNER_ACCOUNTS", "").split(",") if a.strip()
-)
+FO_OWNER_ACCOUNTS = ()  # account ids are no longer accepted; an email is the only way in
 
 
 def is_fo_owner(account_id, record):
@@ -974,9 +972,6 @@ class Handler(BaseHTTPRequestHandler):
                     raise UpstreamError(400, "bad_request", "id is required.")
                 self._send(200, {"turns": fo_transcript(conversation_id)})
                 self._log("GET", path, 200, started)
-                return
-            if path == "/api/key-selftest":
-                self._key_selftest(started)
                 return
             if path == "/api/task/conversations" or path == "/api/task/conversation":
                 account_id, _record = self._require_owner()
