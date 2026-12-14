@@ -24,4 +24,15 @@ object Light {
     val white = Color(0xFFFFFFFF)
     val hairline = Color(0xFFE7E8EC)
     val shadow = Color(0x0D101114)
+
+    // ---- Rebuild, Dec 14 2026, read off his eight reference screenshots.
+    val gradTop = Color(0xFFFDFDFE)
+    val gradBottom = Color(0xFFD3E6F8)
+    val chatGradTop = Color(0xFFBFD9F2)
+    val chatGradBottom = Color(0xFFFFFFFF)
+    val ink = Color(0xFF1F1F1F)
+    val inkSoft = Color(0xFF5F6368)
+    val chipBlue = Color(0xFFD3E7FB)
+    val card = Color(0xFFFFFFFF)
+    val bubbleGrey = Color(0xFFEFEFF1)
 }
