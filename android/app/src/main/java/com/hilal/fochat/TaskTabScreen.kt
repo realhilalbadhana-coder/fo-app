@@ -160,7 +160,7 @@ fun TaskTabScreen(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
                     )
                     Text(
-                        "Tell Fo what to do. It works on your own Wajo account, so it can send email, change your calendar, place calls and make purchases.",
+                        "Tell Fo what to do. Fo works on the Wajo account connected to this app, so it can send email, change your calendar, place calls and make purchases.",
                         color = Light.inkSoft,
                         fontSize = 15.sp,
                         lineHeight = 21.sp,
@@ -430,7 +430,7 @@ private fun ConfirmSendPanel(message: String, onCancel: () -> Unit, onSend: () -
             )
             Spacer(Modifier.height(14.dp))
             Text(
-                "Fo works on your own Wajo account: it can send email, change your calendar, place calls and make purchases.",
+                "Fo works on the Wajo account connected to this app: it can send email, change your calendar, place calls and make purchases.",
                 color = Light.textSecondary,
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
