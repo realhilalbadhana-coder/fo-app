@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,7 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -32,7 +33,7 @@ import androidx.compose.ui.unit.sp
  * switch. The cards stand in for real artwork until he sends some.
  */
 @Composable
-fun TaskTabScreen(onStart: () -> Unit = {}) {
+fun TaskTabScreen(onStart: () -> Unit = {}, onSelect: (Int) -> Unit = {}) {
     LightPage(washStrength = 1.2f) {
         Column(Modifier.fillMaxSize()) {
             TopBar()
@@ -65,7 +66,7 @@ fun TaskTabScreen(onStart: () -> Unit = {}) {
                 Text("Explore", color = Light.heading, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
             Spacer(Modifier.weight(1f))
-            Segmented(activeIndex = 1)
+            Segmented(activeIndex = 1, onSelect = onSelect)
             Spacer(Modifier.height(12.dp))
             InputBar(onClick = onStart)
             Spacer(Modifier.height(22.dp))
@@ -81,62 +82,27 @@ private fun BannerCollage() {
             .height(180.dp),
         contentAlignment = Alignment.Center,
     ) {
-        BannerCard(
-            width = 132,
-            height = 118,
-            rotation = -8f,
-            offsetX = -74,
-            colors = listOf(Color(0xFFBFD3FB), Color(0xFF8FAEF5)),
-        )
-        BannerCard(
-            width = 148,
-            height = 132,
-            rotation = 0f,
-            offsetX = 0,
-            colors = listOf(Color(0xFFDCE6FD), Color(0xFFB9CBF8)),
-        )
-        BannerCard(
-            width = 124,
-            height = 110,
-            rotation = 9f,
-            offsetX = 78,
-            colors = listOf(Color(0xFFCFE0FC), Color(0xFF9CB8F6)),
-        )
-    }
-}
-
-@Composable
-private fun BannerCard(
-    width: Int,
-    height: Int,
-    rotation: Float,
-    offsetX: Int,
-    colors: List<Color>,
-) {
-    Box(
-        modifier = Modifier
-            .offset(x = offsetX.dp)
-            .graphicsLayer { rotationZ = rotation }
-            .shadow(18.dp, RoundedCornerShape(22.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
-            .size(width.dp, height.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(colors)),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            repeat(3) { index ->
-                Box(
-                    Modifier
-                        .fillMaxWidth(if (index == 2) 0.6f else 1f)
-                        .height(7.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(Color(0x66FFFFFF)),
-                )
-            }
+        Row(horizontalArrangement = Arrangement.spacedBy((-26).dp)) {
+            Box(
+                Modifier
+                    .rotate(-8f)
+                    .shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
+                    .size(120.dp, 110.dp)
+                    .background(Brush.linearGradient(listOf(Color(0xFFBFD3FB), Color(0xFF8FAEF5))), RoundedCornerShape(22.dp)),
+            )
+            Box(
+                Modifier
+                    .shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
+                    .size(136.dp, 126.dp)
+                    .background(Brush.linearGradient(listOf(Color(0xFFDCE6FD), Color(0xFFB9CBF8))), RoundedCornerShape(22.dp)),
+            )
+            Box(
+                Modifier
+                    .rotate(9f)
+                    .shadow(14.dp, RoundedCornerShape(22.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
+                    .size(116.dp, 104.dp)
+                    .background(Brush.linearGradient(listOf(Color(0xFFCFE0FC), Color(0xFF9CB8F6))), RoundedCornerShape(22.dp)),
+            )
         }
     }
 }
