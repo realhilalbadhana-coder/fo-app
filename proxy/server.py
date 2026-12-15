@@ -1306,7 +1306,7 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/auth/google/exchange":
                 self._google_exchange(started)
                 return
-            if path in ("/api/chat/new", "/api/chat/conversation", "/api/chat/rename", "/api/chat/delete"):
+            if path in ("/api/chat/new", "/api/chat/conversation", "/api/chat/rename", "/api/chat/delete", "/api/chat/vote"):
                 account_id, record = self._require_account()
                 if not account_id:
                     self._log("POST", path, 401, started)
@@ -1580,6 +1580,7 @@ class Handler(BaseHTTPRequestHandler):
             {
                 "answer": answer,
                 "conversationId": active["id"],
+                "turnIndex": max(0, len(active.get("turns") or []) - 1),
                 "latencyMs": latency_ms,
                 "timingMs": {
                     "upstream": upstream_ms,
@@ -2109,6 +2110,7 @@ class Handler(BaseHTTPRequestHandler):
             emit("done", {
                 "answer": answer,
                 "conversationId": active["id"],
+                "turnIndex": max(0, len(active.get("turns") or []) - 1),
                 "latencyMs": int((time.monotonic() - started) * 1000),
                 "blocked": blocked,
             })
@@ -2150,7 +2152,28 @@ class Handler(BaseHTTPRequestHandler):
             bump("unauthorized")
             print("[history-denied] account=%s" % account_id, flush=True)
             raise UpstreamError(404, "no_conversation", "That conversation is not on this account.")
-        if path == "/api/chat/conversation":
+        if path == "/api/chat/vote":
+            vote = str(body.get("vote") or "").strip().lower()
+            if vote not in ("up", "down", "clear"):
+                raise UpstreamError(400, "bad_vote", "vote must be up, down or clear.")
+            try:
+                index = int(body.get("index"))
+            except (TypeError, ValueError):
+                raise UpstreamError(400, "bad_vote", "index must be the number of the turn.")
+            turns = conv.get("turns") or []
+            if index < 0 or index >= len(turns):
+                raise UpstreamError(404, "no_turn", "That turn is not in this conversation.")
+            turn = turns[index]
+            if turn.get("role") != "assistant":
+                raise UpstreamError(400, "bad_vote", "Only an answer can be voted on.")
+            if vote == "clear":
+                turn.pop("vote", None)
+            else:
+                turn["vote"] = vote
+            turn["votedAt"] = _now_iso()
+            STORE.save_data(account_id, data)
+            self._send(200, {"id": conv["id"], "index": index, "vote": turn.get("vote") or ""})
+        elif path == "/api/chat/conversation":
             data["activeConversationId"] = conv["id"]
             STORE.save_data(account_id, data)
             self._send(200, {
