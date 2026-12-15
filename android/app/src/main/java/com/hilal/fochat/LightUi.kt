@@ -526,3 +526,123 @@ fun ThreadTopBar(
         }
     }
 }
+
+/** A small white card over the thread: one field, Cancel and Save. Used for renaming. */
+@Composable
+fun TextPromptPanel(
+    title: String,
+    initial: String,
+    placeholder: String,
+    onCancel: () -> Unit,
+    onSave: (String) -> Unit,
+) {
+    var value by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(initial) }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 26.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(26.dp, RoundedCornerShape(28.dp), ambientColor = Color(0x24131B2B), spotColor = Color(0x24131B2B))
+                .clip(RoundedCornerShape(28.dp))
+                .background(Light.white)
+                .padding(22.dp),
+        ) {
+            Text(title, color = Light.ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(14.dp))
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Light.chipBlue.copy(alpha = 0.5f))
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+            ) {
+                if (value.isEmpty()) {
+                    Text(placeholder, color = Light.inkSoft, fontSize = 17.sp)
+                }
+                androidx.compose.foundation.text.BasicTextField(
+                    value = value,
+                    onValueChange = { value = it },
+                    singleLine = true,
+                    textStyle = androidx.compose.ui.text.TextStyle(color = Light.ink, fontSize = 17.sp),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .pressable(onClick = onCancel)
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                ) {
+                    Text("Cancel", color = Light.textSecondary, fontSize = 16.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Light.accent)
+                        .pressable { if (value.trim().isNotEmpty()) onSave(value.trim()) }
+                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                ) {
+                    Text("Save", color = Light.white, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
+
+/** A small white card over the thread that asks before something is removed. */
+@Composable
+fun ConfirmPanel(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(horizontal = 26.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(26.dp, RoundedCornerShape(28.dp), ambientColor = Color(0x24131B2B), spotColor = Color(0x24131B2B))
+                .clip(RoundedCornerShape(28.dp))
+                .background(Light.white)
+                .padding(22.dp),
+        ) {
+            Text(title, color = Light.ink, fontSize = 20.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(10.dp))
+            Text(body, color = Light.textSecondary, fontSize = 15.sp, lineHeight = 21.sp)
+            Spacer(Modifier.height(18.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .pressable(onClick = onCancel)
+                        .padding(horizontal = 18.dp, vertical = 10.dp),
+                ) {
+                    Text("Cancel", color = Light.textSecondary, fontSize = 16.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Light.accent)
+                        .pressable(onClick = onConfirm)
+                        .padding(horizontal = 22.dp, vertical = 10.dp),
+                ) {
+                    Text(confirmLabel, color = Light.white, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                }
+            }
+        }
+    }
+}
