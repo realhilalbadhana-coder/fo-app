@@ -129,6 +129,14 @@ class Store:
             return None, None
         return account_id, self.account(account_id)
 
+    def _claim_email(self, email, account_id):
+        """Point an address at an account only if nothing else holds it."""
+        key = self._email_key(email.strip().lower())
+        if self._get(key):
+            return False
+        self._set(key, account_id, ttl=TTL_SECONDS * 12)
+        return True
+
     def link_email(self, account_id, email):
         record = self.account(account_id)
         if not record:
@@ -212,8 +220,9 @@ class Store:
         self.save_account(account_id, record)
         self._set(self._google_key(google_id), account_id, ttl=TTL_SECONDS * 12)
         if google_email:
-            # Claim the address so a password signup cannot register the same one.
-            self._set(self._email_key(str(google_email).strip().lower()), account_id, ttl=TTL_SECONDS * 12)
+            # Claim the address so a password signup cannot register the same one, but
+            # never take it from an account that already holds it.
+            self._claim_email(str(google_email), account_id)
         return record
 
     def create_google_account(self, google_id, google_email):
@@ -232,8 +241,9 @@ class Store:
         self.save_account(account_id, record)
         self._set(self._google_key(google_id), account_id, ttl=TTL_SECONDS * 12)
         if google_email:
-            # Claim the address so a password signup cannot register the same one.
-            self._set(self._email_key(str(google_email).strip().lower()), account_id, ttl=TTL_SECONDS * 12)
+            # Claim the address so a password signup cannot register the same one, but
+            # never take it from an account that already holds it.
+            self._claim_email(str(google_email), account_id)
         return record
 
     def put_handoff(self, account_id, linked):
