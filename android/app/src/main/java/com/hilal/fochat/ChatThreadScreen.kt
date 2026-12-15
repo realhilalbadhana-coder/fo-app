@@ -332,6 +332,7 @@ fun ChatThreadScreen(
 internal fun ThreadTurn(
     message: ThreadMessage,
     isLast: Boolean = false,
+    showActions: Boolean = true,
     vote: Boolean? = null,
     onCopy: (String) -> Unit = {},
     onRetry: () -> Unit = {},
@@ -379,6 +380,7 @@ internal fun ThreadTurn(
             fontSize = 20.sp,
             lineHeight = 29.sp,
         )
+        if (!showActions) return@Column
         Spacer(Modifier.height(10.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
