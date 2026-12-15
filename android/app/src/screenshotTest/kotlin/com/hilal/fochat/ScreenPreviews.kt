@@ -251,6 +251,50 @@ fun TaskThreadEmpty() {
     )
 }
 
+@Preview(name = "drawer-with-chats", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun DrawerWithChats() {
+    Box(Modifier.fillMaxSize()) {
+        HomeScreen()
+        DrawerPanel(
+            chats = listOf(
+                ChatSummary("conv_1", "Plan how I should ask my landlord for a repair date", "", 2, isTask = true),
+                ChatSummary("conv_2", "What is a river?", "", 2, isTask = false),
+                ChatSummary("conv_3", "Keep my CV to one page", "", 2, isTask = false),
+            ),
+            chatsNote = null,
+        )
+    }
+}
+
+@Preview(name = "rename-panel", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun RenamePanelPreview() {
+    Box(Modifier.fillMaxSize().background(Light.chatGradTop)) {
+        TextPromptPanel(
+            title = "Rename this chat",
+            initial = "What is a river?",
+            placeholder = "Name this chat",
+            onCancel = {},
+            onSave = {},
+        )
+    }
+}
+
+@Preview(name = "delete-panel", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun DeletePanelPreview() {
+    Box(Modifier.fillMaxSize().background(Light.chatGradTop)) {
+        ConfirmPanel(
+            title = "Delete this chat?",
+            body = "The whole conversation is removed from your account. This cannot be undone.",
+            confirmLabel = "Delete",
+            onCancel = {},
+            onConfirm = {},
+        )
+    }
+}
+
 @Preview(name = "settings-393", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun Settings393() {
