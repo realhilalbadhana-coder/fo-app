@@ -247,3 +247,15 @@ fun HomeTyping393() {
 fun HomeKeyboard393() {
     HomeScreen(taskEnabled = true, greetingName = "Hilal", startDraft = "Draft a reply to my landlord", keyboardUp = true)
 }
+
+@Preview(name = "settings-owner", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun SettingsOwner393() {
+    SettingsScreen(
+        onBack = {},
+        onSignedOut = {},
+        hasPassword = true,
+        emailOverride = "realhilalbadhana@gmail.com",
+        accountIdOverride = "acct_0e89c036a2984ac424399930",
+    )
+}
