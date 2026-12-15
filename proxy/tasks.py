@@ -149,6 +149,7 @@ def start(store, account_id, message, conversation_id=None):
     row["progress"] = "Planning"
     row["reply"] = ""
     row["error"] = ""
+    row.pop("stopRequested", None)
     row["turns"].append({"role": "user", "text": text, "at": _now()})
     runs["count"] = int(runs.get("count") or 0) + 1
     _save(store, account_id, data)
@@ -156,6 +157,35 @@ def start(store, account_id, message, conversation_id=None):
     thread = threading.Thread(target=_run, args=(store, account_id, cid), daemon=True)
     thread.start()
     return {"conversationId": cid, "status": "working", "progress": "Planning"}
+
+
+def stop(store, account_id, conversation_id):
+    """Ask a running task to end at its next step boundary.
+
+    The flag is stored, not held in memory, so it survives the request ending and the
+    loop sees it on its next read. A task that already finished is left alone.
+    """
+    cid = (conversation_id or "").strip()
+    if not cid:
+        raise TaskError("bad_request", "conversationId is required.")
+    data, task = _bucket(store, account_id)
+    row = task["conversations"].get(cid)
+    if row is None:
+        raise TaskError("not_found", "That task is not on this account.")
+    if row.get("status") != "working":
+        return {"conversationId": cid, "status": row.get("status") or "complete", "stopping": False}
+    row["stopRequested"] = True
+    _save(store, account_id, data)
+    return {"conversationId": cid, "status": "working", "stopping": True}
+
+
+def _stop_requested(store, account_id, conversation_id):
+    try:
+        _data, task = _bucket(store, account_id)
+        row = task["conversations"].get(conversation_id) or {}
+        return bool(row.get("stopRequested"))
+    except Exception:
+        return False
 
 
 def _run(store, account_id, conversation_id):
@@ -174,8 +204,12 @@ def _run(store, account_id, conversation_id):
 
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": ask}]
         final = ""
+        stopped = False
         for index, (name, instruction) in enumerate(PHASES):
             if index >= STEP_CAP:
+                break
+            if _stop_requested(store, account_id, conversation_id):
+                stopped = True
                 break
             remaining = deadline - time.monotonic()
             if remaining <= 2:
@@ -202,6 +236,20 @@ def _run(store, account_id, conversation_id):
             if name == "check":
                 final = text
             messages = messages + [{"role": "assistant", "content": text}]
+
+        if stopped:
+            data, task = _bucket(store, account_id)
+            row = task["conversations"].get(conversation_id)
+            row["status"] = "stopped"
+            row["progress"] = "Stopped"
+            row["reply"] = final
+            row.pop("stopRequested", None)
+            if final:
+                row["turns"].append({"role": "assistant", "text": final, "at": _now(), "stopped": True})
+            _save(store, account_id, data)
+            print("[task] account=%s conversation=%s status=stopped kept=%d"
+                  % (account_id, conversation_id, len(final or "")), flush=True)
+            return
 
         if not final:
             raise TaskError("empty_answer", "The task did not finish in time. Try again.")
