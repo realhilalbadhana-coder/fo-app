@@ -93,7 +93,7 @@ fun RefComposer(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 68.dp)
-            .shadow(16.dp, RoundedCornerShape(50), ambientColor = Color(0x1A1F2A3A), spotColor = Color(0x1A1F2A3A))
+            .shadow(26.dp, RoundedCornerShape(50), ambientColor = Color(0x0D1F2A3A), spotColor = Color(0x0D1F2A3A))
             .background(Light.white, RoundedCornerShape(50))
             .padding(start = 16.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
