@@ -1036,6 +1036,16 @@ class Handler(BaseHTTPRequestHandler):
                     "status": row["status"], "reply": row["reply"], "progress": row["progress"],
                     "error": row["error"], "conversationId": conversation_id,
                 })
+            elif path == "/api/task/rename":
+                body = self._read_json()
+                self._send(200, tasks.rename(
+                    STORE, account_id,
+                    str(body.get("conversationId") or ""),
+                    str(body.get("title") or ""),
+                ))
+            elif path == "/api/task/delete":
+                body = self._read_json()
+                self._send(200, tasks.delete(STORE, account_id, str(body.get("conversationId") or "")))
             elif path == "/api/task/stop":
                 body = self._read_json()
                 self._send(200, tasks.stop(
@@ -1166,7 +1176,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._log("POST", path, 200, started)
                 return
             if path in ("/api/task/conversations", "/api/task/conversation",
-                        "/api/task/send", "/api/task/reply", "/api/task/call", "/api/task/stop"):
+                        "/api/task/send", "/api/task/reply", "/api/task/call", "/api/task/stop", "/api/task/rename", "/api/task/delete"):
                 if self._task_self(path, started):
                     return
             if path == "/api/task/conversations":
