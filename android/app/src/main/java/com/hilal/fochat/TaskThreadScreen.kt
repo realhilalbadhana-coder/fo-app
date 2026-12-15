@@ -14,6 +14,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,7 +63,12 @@ fun TaskThreadScreen(
     footnote: String? = null,
     keyboardInset: Dp = 0.dp,
     title: String = "Task",
+    onRename: (String) -> Unit = {},
+    onDelete: () -> Unit = {},
 ) {
+    var menu by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
 
     LaunchedEffect(messages.size, streamingText.length) {
@@ -145,7 +155,43 @@ fun TaskThreadScreen(
             )
             Spacer(Modifier.height(22.dp))
         }
-        ThreadTopBar(modelName = title, onBack = onBack, onNewChat = onNewTask)
+        ThreadTopBar(modelName = title, onBack = onBack, onNewChat = onNewTask, onMore = { menu = true })
+        Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 52.dp)) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text("New task", color = Light.ink, fontSize = 15.sp) },
+                    onClick = { menu = false; onNewTask() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Rename this task", color = Light.ink, fontSize = 15.sp) },
+                    onClick = { menu = false; renaming = true },
+                )
+                DropdownMenuItem(
+                    text = { Text("Delete this task", color = Light.ink, fontSize = 15.sp) },
+                    onClick = { menu = false; deleting = true },
+                )
+            }
+        }
+        if (renaming) {
+            Box(Modifier.fillMaxSize().background(Color(0x22000000)).clickable { renaming = false })
+            TextPromptPanel(
+                title = "Rename this task",
+                initial = title,
+                placeholder = "Name this task",
+                onCancel = { renaming = false },
+                onSave = { renaming = false; onRename(it) },
+            )
+        }
+        if (deleting) {
+            Box(Modifier.fillMaxSize().background(Color(0x22000000)).clickable { deleting = false })
+            ConfirmPanel(
+                title = "Delete this task?",
+                body = "The whole task and its transcript are removed from your account. This cannot be undone.",
+                confirmLabel = "Delete",
+                onCancel = { deleting = false },
+                onConfirm = { deleting = false; onDelete() },
+            )
+        }
     }
 }
 
@@ -162,6 +208,8 @@ fun TaskThreadState(
     initialMessage: String? = null,
     onInitialHandled: () -> Unit = {},
     onExit: () -> Unit = {},
+    openConversationId: String? = null,
+    onOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -173,6 +221,7 @@ fun TaskThreadState(
     var conversationId by remember { mutableStateOf<String?>(null) }
     var stopping by remember { mutableStateOf(false) }
     var footnoteNote by remember { mutableStateOf<String?>(null) }
+    var titleText by remember { mutableStateOf("Task") }
 
     fun finishWith(text: String, isError: Boolean, markStopped: Boolean) {
         messages = messages + ThreadMessage(
@@ -252,6 +301,23 @@ fun TaskThreadState(
         }
     }
 
+    LaunchedEffect(openConversationId) {
+        val id = openConversationId ?: return@LaunchedEffect
+        when (val result = withContext(Dispatchers.IO) { Api.taskTranscript(context, id) }) {
+            is ApiResult.Ok -> {
+                messages = result.value
+                    .filter { it.text.isNotBlank() }
+                    .map { ThreadMessage(fromUser = it.role == "user", text = it.text) }
+                conversationId = id
+                TokenStore.setTaskConversation(context, id)
+            }
+            is ApiResult.Failure -> {
+                messages = messages + ThreadMessage(fromUser = false, text = result.message, isError = true)
+            }
+        }
+        onOpened()
+    }
+
     LaunchedEffect(initialMessage) {
         if (!initialMessage.isNullOrBlank() && !running) {
             draft = initialMessage
@@ -288,6 +354,26 @@ fun TaskThreadState(
             "Tell Asterion what to do. It plans, drafts and checks on this account, up to 30 runs a day."
         },
         footnote = footnoteNote ?: if (owner) "Runs on your Fo account." else "Runs on this account only.",
-        title = "Task",
+        title = titleText,
+        onRename = { newTitle ->
+            val id = conversationId
+            if (id != null) {
+                titleText = newTitle
+                scope.launch { withContext(Dispatchers.IO) { Api.taskRename(context, id, newTitle) } }
+            }
+        },
+        onDelete = {
+            val id = conversationId
+            if (id != null) {
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) { Api.taskDelete(context, id) }
+                    if (result is ApiResult.Ok) {
+                        messages = emptyList()
+                        conversationId = null
+                        titleText = "Task"
+                    }
+                }
+            }
+        },
     )
 }
