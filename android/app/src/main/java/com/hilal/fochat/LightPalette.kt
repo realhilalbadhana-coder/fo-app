@@ -30,11 +30,13 @@ object Light {
     val gradBottom = Color(0xFFC4E2FC)
     val taskGradBottom = Color(0xFF9AA2FB)
     // The reference screens, sampled from the three screenshots he sent.
-    val chatRefBottom = Color(0xFFB9DDFD)
-    val taskRefBottom = Color(0xFF739AF5)
+    // The reference bottoms, pulled 8% toward the top colour so the fall-off reads soft
+    // rather than saturated.
+    val chatRefBottom = Color(0xFFBEDFFD)
+    val taskRefBottom = Color(0xFF7EA2F5)
     val waveCircle = Color(0xFFDAF1FF)
     // Text and icon colours sampled from the same screenshots.
-    val refInk = Color(0xFF0B0B0C)
+    val refInk = Color(0xFF16171C)
     val refPlaceholder = Color(0xFF808080)
     val chatGradTop = Color(0xFFBFD9F2)
     val chatGradBottom = Color(0xFFFFFFFF)
