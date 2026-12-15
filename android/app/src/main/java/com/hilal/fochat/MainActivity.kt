@@ -90,6 +90,9 @@ private fun App() {
     var signedIn by remember { mutableStateOf(TokenStore.signedIn(context)) }
     remember { ModelChoice.key = TokenStore.model(context); true }
     var taskEnabled by remember { mutableStateOf(false) }
+    var taskOwner by remember { mutableStateOf(false) }
+    var inTask by remember { mutableStateOf(false) }
+    var pendingTask by remember { mutableStateOf<String?>(null) }
     var hasPassword by remember { mutableStateOf(true) }
     var voiceOnEntry by remember { mutableStateOf(false) }
     var pickOnEntry by remember { mutableStateOf(false) }
@@ -109,6 +112,7 @@ private fun App() {
         val result = withContext(Dispatchers.IO) { Api.taskAllowed(context) }
         if (result is ApiResult.Ok) {
             taskEnabled = result.value.task
+            taskOwner = result.value.taskOwner
             hasPassword = result.value.hasPassword
             if (result.value.accountId.isNotBlank()) TokenStore.setAccountId(context, result.value.accountId)
         }
@@ -149,13 +153,20 @@ private fun App() {
                 onVoiceStart = { voiceOnEntry = true; inChat = true },
                 onPickStart = { pickOnEntry = true; inChat = true },
                 onSendText = { text -> pendingMessage = text; inChat = true },
-                onSendTask = { text -> pendingMessage = text; inChat = true },
+                onSendTask = { text -> pendingTask = text; inTask = true },
                 greetingName = TokenStore.email(context)
                     ?.substringBefore("@")
                     ?.replaceFirstChar { it.uppercase() }
                     .orEmpty(),
             )
         }
+        signedIn && inTask -> TaskTabScreen(
+            owner = taskOwner,
+            initialMessage = pendingTask,
+            onInitialHandled = { pendingTask = null },
+            onExit = { inTask = false },
+            onSelect = { if (it == 0) inTask = false },
+        )
         signedIn -> ChatSession(
             onExit = { inChat = false },
             onSignedOut = { signedIn = false; inChat = false },
