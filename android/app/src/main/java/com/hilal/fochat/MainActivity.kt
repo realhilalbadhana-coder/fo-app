@@ -110,6 +110,7 @@ private fun App() {
         if (result is ApiResult.Ok) {
             taskEnabled = result.value.task
             hasPassword = result.value.hasPassword
+            if (result.value.accountId.isNotBlank()) TokenStore.setAccountId(context, result.value.accountId)
         }
     }
 
