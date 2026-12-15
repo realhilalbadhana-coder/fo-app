@@ -427,7 +427,7 @@ class Store:
 
     def _token_hash(self, token):
         pepper = self._secret("guard", "GUARD_PEPPER")
-        return hmac.new(pepper, token.strip().lower().encode(), hashlib.sha256).hexdigest()
+        return hmac.new(pepper, _normalise(token).encode(), hashlib.sha256).hexdigest()
 
     def guard_add(self, tokens, account_id=None):
         hashes = [self._token_hash(t) for t in tokens if t and len(t.strip()) >= 3]
@@ -484,7 +484,9 @@ class Store:
 
     def guard_hit(self, answer, allowed_words):
         """True when the answer contains a word another account stated about itself."""
-        allowed = {w.lower() for w in allowed_words}
+        # Normalised the same way as the stored tokens, so "9876501234." in a message
+        # still excuses "9876501234" in the answer.
+        allowed = {_normalise(w) for w in allowed_words if w}
         candidates = []
         for word in _words(answer):
             if word.lower() in allowed:
@@ -539,10 +541,26 @@ class Store:
         return found
 
 
+def _normalise(token):
+    """Digits keep only their digits, so 4111 1111 1111 1111 and 4111111111111111 match.
+
+    Words keep their letters, with the same spaces and dashes removed.
+    """
+    import re
+
+    text = (token or "").strip().lower()
+    digits = re.sub(r"\D", "", text)
+    letters = re.sub(r"[^a-z]", "", text)
+    if len(digits) >= 3 and len(digits) >= len(letters):
+        return digits
+    return text
+
+
 def _words(text):
     import re
 
-    return [w for w in re.findall(r"[A-Za-z][A-Za-z'’-]{2,}", text or "")]
+    # Words and numbers both: a fact can be a phone number as easily as a name.
+    return [w for w in re.findall(r"[A-Za-z0-9][A-Za-z0-9'’-]{2,}", text or "")]
 
 
 def _now():
