@@ -160,12 +160,11 @@ private fun App() {
                     .orEmpty(),
             )
         }
-        signedIn && inTask -> TaskTabScreen(
+        signedIn && inTask -> TaskThreadState(
             owner = taskOwner,
             initialMessage = pendingTask,
             onInitialHandled = { pendingTask = null },
             onExit = { inTask = false },
-            onSelect = { if (it == 0) inTask = false },
         )
         signedIn -> ChatSession(
             onExit = { inChat = false },
