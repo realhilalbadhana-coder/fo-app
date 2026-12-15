@@ -208,19 +208,34 @@ fun ThreadThinking() {
 @Preview(name = "task-thread-running", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun TaskThreadRunning() {
+    // The sample text is a real run's real output, captured from the live task routes:
+    // it plans and drafts. It does not send anything, and the screen must not pretend it does.
     TaskThreadScreen(
         messages = listOf(
             ThreadMessage(fromUser = true, text = "Plan how I should ask my landlord for a repair date, and draft the message."),
             ThreadMessage(
                 fromUser = false,
-                text = "Plan: say what is broken and since when, ask for a date in writing, keep it short.\n\n" +
-                    "Draft: Hello, the heater in my flat has not worked since Monday. Could you tell me when it " +
-                    "will be repaired? I would like the date in writing.",
+                text = "1. State the repair, urgency, and why it matters.\n2. Ask for a specific date and confirm the landlord’s availability.\n3. Set a reply deadline and say what you need if the date slips.\n4. Draft: “Hi [Landlord], could you confirm a repair date for [issue]? It affects [impact]. Please reply by [date]. If you can’t meet it, tell me the earliest date and what I should do.”\n5. Send it yourself, save the copy, and follow up on [follow-up date] if there’s no reply.",
             ),
         ),
         thinking = true,
-        stage = "writing",
-        streamingText = "Step 3 of 3: checking the draft against what you asked",
+        activityLine = "Checking\u2026",
+        footnote = "Runs on this account only.",
+        title = "Task",
+    )
+}
+
+@Preview(name = "task-thread-stopped", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun TaskThreadStopped() {
+    TaskThreadScreen(
+        messages = listOf(
+            ThreadMessage(fromUser = true, text = "Plan how I should ask my landlord for a repair date."),
+            ThreadMessage(
+                fromUser = false,
+                text = "1. State the repair, urgency, and why it matters.\n\n(stopped)",
+            ),
+        ),
         footnote = "Runs on this account only.",
         title = "Task",
     )
