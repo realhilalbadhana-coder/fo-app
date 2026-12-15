@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import auth
+import tasks
 try:
     import providers
 except Exception:  # a broken provider layer must never stop the server booting
@@ -71,6 +72,9 @@ def is_fo_owner(account_id, record):
     if not account_id or not FO_OWNER_ACCOUNTS:
         return False
     return account_id in FO_OWNER_ACCOUNTS
+
+# The Task tab opens to everyone only when this is set and the per-user path is proven.
+TASK_OPEN = os.environ.get("TASK_OPEN", "0").strip() == "1"
 
 STARTED_AT = time.time()
 STORE = Store()
@@ -851,6 +855,62 @@ class Handler(BaseHTTPRequestHandler):
             return None, None
         return account_id, record
 
+    def _task_self(self, path, started):
+        """The per-user Task path. Returns True when it answered the request.
+
+        An owner account falls through to the Fo routes below, so his own Task is
+        unchanged and the shared Wajo key is only ever reached for him.
+        """
+        account_id, record = self._require_account()
+        if not account_id:
+            self._log("POST", path, 401, started)
+            return True
+        if is_fo_owner(account_id, record):
+            return False
+        try:
+            if path == "/api/task/conversations":
+                self._send(200, {"conversations": tasks.list_conversations(STORE, account_id)})
+            elif path == "/api/task/conversation":
+                body = self._read_json() or {}
+                conversation_id = str(body.get("id") or "").strip()
+                if not conversation_id:
+                    raise UpstreamError(400, "bad_request", "id is required.")
+                row = tasks.transcript(STORE, account_id, conversation_id)
+                self._send(200, {
+                    "turns": row["turns"], "status": row["status"],
+                    "progress": row["progress"], "reply": row["reply"], "error": row["error"],
+                })
+            elif path == "/api/task/send":
+                body = self._read_json()
+                result = tasks.start(
+                    STORE,
+                    account_id,
+                    str(body.get("message") or ""),
+                    str(body.get("conversationId") or "").strip() or None,
+                )
+                self._send(200, result)
+            elif path == "/api/task/reply":
+                body = self._read_json()
+                conversation_id = str(body.get("conversationId") or "").strip()
+                if not conversation_id:
+                    raise UpstreamError(400, "bad_request", "conversationId is required.")
+                row = tasks.transcript(STORE, account_id, conversation_id)
+                self._send(200, {
+                    "status": row["status"], "reply": row["reply"], "progress": row["progress"],
+                    "error": row["error"], "conversationId": conversation_id,
+                })
+            elif path == "/api/task/call":
+                self._send(400, {"error": {
+                    "code": "not_available",
+                    "message": "Talk to Fo is only on the owner's account.",
+                }})
+            self._log("POST", path, 200, started)
+        except tasks.TaskError as error:
+            status = 404 if error.code == "not_found" else 429 if error.code == "task_limit" else 400
+            self._error(status, error.code, error.message)
+            self._log("POST", path, status, started)
+        return True
+
     def do_GET(self):
         started = time.monotonic()
         path = (self.path or "").split("?")[0]
@@ -913,7 +973,7 @@ class Handler(BaseHTTPRequestHandler):
                             "email": _mask_email(record.get("email")),
                             "createdAt": record.get("createdAt"),
                             "canary": record.get("canary"),
-                            "task": is_fo_owner(account_id, record),
+                            "task": is_fo_owner(account_id, record) or TASK_OPEN,
                             "hasPassword": bool(record.get("passwordHash")),
                         },
                     )
@@ -962,6 +1022,10 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, result)
                 self._log("POST", path, 200, started)
                 return
+            if path in ("/api/task/conversations", "/api/task/conversation",
+                        "/api/task/send", "/api/task/reply", "/api/task/call"):
+                if self._task_self(path, started):
+                    return
             if path == "/api/task/conversations":
                 account_id, _record = self._require_owner()
                 if not account_id:
