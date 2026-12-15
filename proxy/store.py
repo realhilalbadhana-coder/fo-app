@@ -129,6 +129,58 @@ class Store:
             return None, None
         return account_id, self.account(account_id)
 
+    def copy_from(self, old_url, apply=False):
+        """Copy every key this app owns from an older Redis into this one.
+
+        Read-only unless apply=True. Values are copied byte for byte and keep their
+        remaining lifetime; nothing is deleted from the old store, so a bad copy can
+        always be retried against the untouched original.
+        """
+        import redis as _redis
+
+        old = _redis.from_url(old_url, decode_responses=True, socket_timeout=8, socket_connect_timeout=8)
+        old.ping()
+        if self._client is None:
+            return {"ok": False, "error": "this process is not on a Redis backend"}
+
+        found = copied = 0
+        by_type = {}
+        for key in old.scan_iter(match=PREFIX + ":*", count=500):
+            found += 1
+            kind = old.type(key)
+            by_type[kind] = by_type.get(kind, 0) + 1
+            if not apply:
+                continue
+            ttl = old.ttl(key)
+            if kind == "string":
+                value = old.get(key)
+                if value is None:
+                    continue
+                if ttl and ttl > 0:
+                    self._client.set(key, value, ex=ttl)
+                else:
+                    self._client.set(key, value)
+            elif kind == "set":
+                members = old.smembers(key)
+                if not members:
+                    continue
+                self._client.sadd(key, *members)
+                if ttl and ttl > 0:
+                    self._client.expire(key, ttl)
+            elif kind == "hash":
+                mapping = old.hgetall(key)
+                if not mapping:
+                    continue
+                self._client.hset(key, mapping=mapping)
+                if ttl and ttl > 0:
+                    self._client.expire(key, ttl)
+            else:
+                by_type["skipped_" + kind] = by_type.pop(kind, 1)
+                continue
+            copied += 1
+
+        return {"ok": True, "applied": bool(apply), "found": found, "copied": copied, "types": by_type}
+
     def _claim_email(self, email, account_id):
         """Point an address at an account only if nothing else holds it."""
         key = self._email_key(email.strip().lower())
