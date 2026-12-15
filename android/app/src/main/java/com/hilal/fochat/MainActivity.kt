@@ -150,7 +150,7 @@ private fun App() {
                 onStart = { inChat = true },
                 onOpenChat = { inChat = true },
                 onOpenConversation = { chat ->
-                    if (chat.isTask) {
+                    if (ThreadList.opensTaskThread(chat)) {
                         openTaskId = chat.id
                         inTask = true
                     } else {
