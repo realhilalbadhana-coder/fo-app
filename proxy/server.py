@@ -1036,6 +1036,11 @@ class Handler(BaseHTTPRequestHandler):
                     "status": row["status"], "reply": row["reply"], "progress": row["progress"],
                     "error": row["error"], "conversationId": conversation_id,
                 })
+            elif path == "/api/task/stop":
+                body = self._read_json()
+                self._send(200, tasks.stop(
+                    STORE, account_id, str(body.get("conversationId") or ""),
+                ))
             elif path == "/api/task/call":
                 self._send(400, {"error": {
                     "code": "not_available",
@@ -1161,7 +1166,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._log("POST", path, 200, started)
                 return
             if path in ("/api/task/conversations", "/api/task/conversation",
-                        "/api/task/send", "/api/task/reply", "/api/task/call"):
+                        "/api/task/send", "/api/task/reply", "/api/task/call", "/api/task/stop"):
                 if self._task_self(path, started):
                     return
             if path == "/api/task/conversations":
