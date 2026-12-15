@@ -210,13 +210,18 @@ fun ThreadThinking() {
 fun TaskThreadRunning() {
     TaskThreadScreen(
         messages = listOf(
-            ThreadMessage(fromUser = true, text = "Email my landlord about the heater and ask for a repair date."),
-            ThreadMessage(fromUser = false, text = "I drafted the email and checked the date in your calendar."),
+            ThreadMessage(fromUser = true, text = "Plan how I should ask my landlord for a repair date, and draft the message."),
+            ThreadMessage(
+                fromUser = false,
+                text = "Plan: say what is broken and since when, ask for a date in writing, keep it short.\n\n" +
+                    "Draft: Hello, the heater in my flat has not worked since Monday. Could you tell me when it " +
+                    "will be repaired? I would like the date in writing.",
+            ),
         ),
         thinking = true,
         stage = "writing",
-        streamingText = "Next I will send it to him and keep the reply",
-        footnote = "Task runs on this account only.",
+        streamingText = "Step 3 of 3: checking the draft against what you asked",
+        footnote = "Runs on this account only.",
         title = "Task",
     )
 }
