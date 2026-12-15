@@ -18,16 +18,21 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * A task, as a conversation. Same thread, same bubbles, same composer as chat.
@@ -49,24 +54,12 @@ fun TaskThreadScreen(
     onBack: () -> Unit = {},
     onNewTask: () -> Unit = {},
     emptyLine: String = "",
+    activityLine: String = "",
     footnote: String? = null,
     keyboardInset: Dp = 0.dp,
     title: String = "Task",
 ) {
-    var seconds by remember { mutableIntStateOf(0) }
     val listState = rememberLazyListState()
-
-    LaunchedEffect(thinking) {
-        if (!thinking) {
-            seconds = 0
-            return@LaunchedEffect
-        }
-        seconds = 0
-        while (true) {
-            delay(1_000)
-            seconds += 1
-        }
-    }
 
     LaunchedEffect(messages.size, streamingText.length) {
         val last = messages.lastIndex + if (thinking) 1 else 0
@@ -123,11 +116,7 @@ fun TaskThreadScreen(
                                     Spacer(Modifier.height(8.dp))
                                 }
                                 Text(
-                                    text = when {
-                                        stage == "saving" -> "Saving\u2026"
-                                        streamingText.isNotEmpty() -> "Working\u2026"
-                                        else -> "Working on it\u2026 ${seconds}s"
-                                    },
+                                    text = activityLine,
                                     color = Light.textSecondary,
                                     fontSize = 15.sp,
                                 )
@@ -158,4 +147,147 @@ fun TaskThreadScreen(
         }
         ThreadTopBar(modelName = title, onBack = onBack, onNewChat = onNewTask)
     }
+}
+
+/**
+ * The Task tab as a real conversation, on the real task routes.
+ *
+ * What the person types becomes the first message. The run's own progress text from the
+ * server is the activity line, and its output arrives as the next message. Stop asks the
+ * server to end the run at its next step; nothing is cancelled locally behind its back.
+ */
+@Composable
+fun TaskThreadState(
+    owner: Boolean,
+    initialMessage: String? = null,
+    onInitialHandled: () -> Unit = {},
+    onExit: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var messages by remember { mutableStateOf(listOf<ThreadMessage>()) }
+    var draft by remember { mutableStateOf("") }
+    var running by remember { mutableStateOf(false) }
+    var activity by remember { mutableStateOf("") }
+    var streamingText by remember { mutableStateOf("") }
+    var conversationId by remember { mutableStateOf<String?>(null) }
+    var stopping by remember { mutableStateOf(false) }
+    var footnoteNote by remember { mutableStateOf<String?>(null) }
+
+    fun finishWith(text: String, isError: Boolean, markStopped: Boolean) {
+        messages = messages + ThreadMessage(
+            fromUser = false,
+            text = if (markStopped) "$text\n\n(stopped)" else text,
+            isError = isError,
+        )
+        running = false
+        stopping = false
+        streamingText = ""
+        activity = ""
+    }
+
+    fun poll(id: String) {
+        scope.launch {
+            var rounds = 0
+            while (rounds < 90) {
+                when (val result = withContext(Dispatchers.IO) { Api.taskReply(context, id) }) {
+                    is ApiResult.Ok -> {
+                        val value = result.value
+                        activity = value.progress
+                        if (value.status != "working") {
+                            val text = value.reply.ifBlank {
+                                if (value.status == "stopped") "Stopped before it produced anything."
+                                else "The task ended without an answer."
+                            }
+                            finishWith(text, isError = value.status == "failed", markStopped = value.status == "stopped")
+                            return@launch
+                        }
+                    }
+                    is ApiResult.Failure -> {
+                        finishWith(result.message, isError = true, markStopped = false)
+                        return@launch
+                    }
+                }
+                rounds += 1
+                delay(1_500)
+            }
+            finishWith("The task is taking longer than expected. It keeps running on the server.", isError = true, markStopped = false)
+        }
+    }
+
+    fun send() {
+        val text = draft.trim()
+        if (text.isEmpty() || running) return
+        draft = ""
+        messages = messages + ThreadMessage(fromUser = true, text = text)
+        running = true
+        stopping = false
+        activity = "Planning"
+        footnoteNote = null
+        scope.launch {
+            when (val result = withContext(Dispatchers.IO) { Api.taskSend(context, text, conversationId) }) {
+                is ApiResult.Ok -> {
+                    conversationId = result.value.conversationId
+                    TokenStore.setTaskConversation(context, result.value.conversationId)
+                    poll(result.value.conversationId)
+                }
+                is ApiResult.Failure -> finishWith(result.message, isError = true, markStopped = false)
+            }
+        }
+    }
+
+    fun stop() {
+        val id = conversationId ?: return
+        if (!running || stopping) return
+        stopping = true
+        activity = "Stopping"
+        scope.launch {
+            when (val result = withContext(Dispatchers.IO) { Api.taskStop(context, id) }) {
+                is ApiResult.Ok -> Unit
+                is ApiResult.Failure -> {
+                    stopping = false
+                    footnoteNote = result.message
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(initialMessage) {
+        if (!initialMessage.isNullOrBlank() && !running) {
+            draft = initialMessage
+            onInitialHandled()
+            send()
+        }
+    }
+
+    TaskThreadScreen(
+        messages = messages,
+        thinking = running,
+        stage = if (activity.isBlank()) null else "working",
+        streamingText = streamingText,
+        draft = draft,
+        onDraftChange = { draft = it },
+        onSend = { send() },
+        onStop = { stop() },
+        activityLine = when {
+            !running -> ""
+            activity.isBlank() -> "Working\u2026"
+            else -> activity + "\u2026"
+        },
+        onBack = onExit,
+        onNewTask = {
+            if (!running) {
+                messages = emptyList()
+                conversationId = null
+                draft = ""
+            }
+        },
+        emptyLine = if (owner) {
+            "Tell Fo what to do."
+        } else {
+            "Tell Asterion what to do. It plans, drafts and checks on this account, up to 30 runs a day."
+        },
+        footnote = footnoteNote ?: if (owner) "Runs on your Fo account." else "Runs on this account only.",
+        title = "Task",
+    )
 }
