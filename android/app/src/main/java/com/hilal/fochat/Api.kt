@@ -238,9 +238,11 @@ object Api {
         conversationId: String?,
         model: String = "auto",
         image: String? = null,
+        newChat: Boolean = false,
     ): ApiResult<ChatReply> {
         val body = JSONObject().put("message", message).put("model", model)
         if (conversationId != null) body.put("conversationId", conversationId)
+        if (newChat) body.put("newChat", true)
         if (image != null) body.put("image", image)
         var token = TokenStore.access(context)
         if (token.isNullOrBlank()) {
@@ -287,6 +289,7 @@ object Api {
         model: String = "auto",
         image: String? = null,
         handle: ChatStreamHandle = ChatStreamHandle(),
+        newChat: Boolean = false,
     ): Flow<StreamEvent> = flow {
         var token = TokenStore.access(context)
         if (token.isNullOrBlank()) {
@@ -296,6 +299,7 @@ object Api {
         val body = JSONObject().put("message", message).put("model", model)
         if (conversationId != null) body.put("conversationId", conversationId)
         if (image != null) body.put("image", image)
+        if (newChat) body.put("newChat", true)
         val payload = body.toString().toByteArray(Charsets.UTF_8)
 
         fun open(access: String): HttpURLConnection =
