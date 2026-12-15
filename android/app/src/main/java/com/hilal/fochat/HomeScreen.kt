@@ -1,6 +1,12 @@
 package com.hilal.fochat
 
 import androidx.compose.foundation.Image
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -68,6 +74,14 @@ fun HomeScreen(
     var picker by remember { mutableStateOf(startWithPicker) }
     var more by remember { mutableStateOf(false) }
     var drawerChats by remember { mutableStateOf<List<ChatSummary>>(emptyList()) }
+    fun sendNow(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isEmpty()) return
+        draft = ""
+        if (tab == 1) onSendTask(trimmed) else onSendText(trimmed)
+    }
+    val dictateFill = rememberDictation { spoken -> draft = spoken }
+    val dictateSend = rememberDictation { spoken -> draft = spoken; sendNow(spoken) }
 
     Box(Modifier.fillMaxSize()) {
         run {
@@ -76,73 +90,76 @@ fun HomeScreen(
                     .fillMaxSize()
                     .background(
                         androidx.compose.ui.graphics.Brush.verticalGradient(
-                            listOf(Light.gradTop, if (tab == 1) Light.taskGradBottom else Light.gradBottom),
+                            listOf(Light.gradTop, if (tab == 1) Light.taskRefBottom else Light.chatRefBottom),
                         ),
                     ),
             ) {
-                Column(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        // A keyboard takes the bottom of the screen; this is the same space
+                        // the real keyboard inset takes on a device, for the preview.
+                        .padding(bottom = if (keyboardUp) 300.dp else 0.dp),
+                ) {
                     HomeHeader(
                         onMenu = { drawer = true },
                         onAvatar = { profile = true },
                         onNewChat = onStart,
                     )
-                    Spacer(Modifier.weight(0.85f))
-                    Image(
-                        painter = painterResource(R.drawable.asterion_logo_white),
-                        contentDescription = null,
-                        colorFilter = ColorFilter.tint(Light.ink),
-                        modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .width(92.dp)
-                            .height(13.dp),
-                    )
-                    Spacer(Modifier.height(22.dp))
-                    Text(
-                        text = if (tab == 0) {
-                            if (firstName.isBlank()) "Let's jump in" else "Let's jump in, $firstName"
-                        } else {
-                            "Ready to roll! What's the task?"
+                    Spacer(Modifier.height(115.dp))
+                    AnimatedContent(
+                        targetState = tab,
+                        transitionSpec = {
+                            (fadeIn(tween(240)) + slideInVertically(animationSpec = tween(240)) { it / 18 }) togetherWith
+                                fadeOut(tween(160))
                         },
-                        color = Light.ink,
-                        fontSize = 32.sp,
-                        lineHeight = 40.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 28.dp),
-                    )
-                    Spacer(Modifier.height(34.dp))
-                    val rows = if (tab == 0) chatSuggestions else taskSuggestions
-                    rows.forEach { row ->
-                        SuggestionRow(row.first, row.second)
+                        label = "mode",
+                    ) { shownTab ->
+                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                            SparkleFour(size = 37.dp)
+                            Spacer(Modifier.height(22.dp))
+                            Text(
+                                text = if (shownTab == 0) {
+                                    if (firstName.isBlank()) "The mic is yours" else "The mic is yours, $firstName"
+                                } else {
+                                    "What can I get done for you?"
+                                },
+                                color = Light.refInk,
+                                fontSize = 32.sp,
+                                lineHeight = 38.sp,
+                                letterSpacing = (-0.4).sp,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                            )
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.height(125.dp))
+                    val rows = if (tab == 0) chatSuggestions else taskSuggestions
+                    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                        rows.forEach { row ->
+                            SuggestionRow(row.first, row.second) {
+                                draft = row.second
+                            }
+                        }
+                    }
                     Spacer(Modifier.height(10.dp))
                     if (taskEnabled) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Segmented(activeIndex = tab, onSelect = { tab = it })
+                            RefSegmented(activeIndex = tab, onSelect = { tab = it })
                         }
-                        Spacer(Modifier.height(14.dp))
+                        Spacer(Modifier.height(12.dp))
                     }
-                    Composer(
+                    RefComposer(
                         value = draft,
                         onValueChange = { draft = it },
-                        onSend = {
-                            val text = draft.trim()
-                            if (text.isNotEmpty()) {
-                                draft = ""
-                                if (tab == 1) onSendTask(text) else onSendText(text)
-                            }
-                        },
-                        onPlus = onPickStart,
-                        onVoice = onVoiceStart,
-                        onMore = if (tab == 0) ({ more = true }) else null,
-                        placeholder = if (tab == 0) "" else "Describe the task",
-                        speakLabel = tab == 0,
-                        modifier = Modifier.padding(horizontal = 16.dp),
+                        placeholder = if (tab == 0) "Ask anything" else "Describe the task",
+                        onPlus = if (tab == 0) onPickStart else null,
+                        onMic = { dictateFill() },
+                        onWave = { dictateSend() },
+                        onSend = { sendNow(draft.trim()) },
+                        modifier = Modifier.padding(horizontal = 40.dp),
                     )
-                    if (keyboardUp) Spacer(Modifier.height(300.dp))
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(14.dp))
                 }
             }
         }
@@ -250,59 +267,85 @@ fun HomeScreen(
     }
 }
 
+// The reference layout, with prompts this app can actually answer. Nothing here promises
+// a send, an inbox or a calendar, because it cannot reach any of them.
 private val chatSuggestions = listOf(
-    AIcons.lineFace to "Build a 30-day coding\nplan",
-    AIcons.linePerson to "Fit workouts around\nmy meetings",
-    AIcons.lineMask to "Plan a date night I'd\nactually love",
+    RefIcons.book to "Suggest 3 projects for my role",
+    RefIcons.image to "Explain Python list comprehensions",
+    RefIcons.paperclip to "Draft a note to my landlord",
 )
 
 private val taskSuggestions = listOf(
-    AIcons.lineChart to "Flag unusual charges\nin my inbox",
-    AIcons.lineWrench to "Fix slow Wi-Fi step by\nstep",
-    AIcons.lineChart to "Find duplicate paid\nsubscriptions",
+    RefIcons.briefcase to "Plan my week around 3 deadlines",
+    RefIcons.paperclip to "Draft a message asking for a date",
+    RefIcons.wrench to "Break down fixing a slow laptop",
 )
 
 /** Header copied from the reference: menu, name and chevron, pencil, avatar. */
 @Composable
 private fun HomeHeader(onMenu: () -> Unit, onAvatar: () -> Unit, onNewChat: () -> Unit) {
-    Row(
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .height(46.dp),
     ) {
-        IconButtonTint(AIcons.menu, "Menu", Light.ink, 26, onClick = onMenu)
-        Spacer(Modifier.width(10.dp))
-        Text("Asterion", color = Light.ink, fontSize = 22.sp)
-        Spacer(Modifier.width(6.dp))
-        AIcon(AIcons.chevronDown, contentDescription = null, tint = Light.inkSoft, size = 20.dp)
-        Spacer(Modifier.weight(1f))
-        IconButtonTint(AIcons.pencilDotted, "New chat", Light.ink, 24, onClick = onNewChat)
-        Box(
-            modifier = Modifier
-                .padding(start = 4.dp, end = 6.dp)
-                .size(36.dp)
-                .clip(CircleShape)
-                .background(Light.avatar)
-                .pressable(onClick = onAvatar),
-            contentAlignment = Alignment.Center,
+        Box(Modifier.align(Alignment.CenterStart)) {
+            Box(
+                modifier = Modifier.size(46.dp).pressable(onClick = onMenu),
+                contentAlignment = Alignment.Center,
+            ) {
+                RefIcon(RefIcons.menu, "Menu", size = 24.dp)
+            }
+        }
+        Row(
+            modifier = Modifier.align(Alignment.Center),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("H", color = Light.ink, fontSize = 15.sp)
+            Text(ModelChoice.label, color = Light.refInk, fontSize = 21.sp)
+            Spacer(Modifier.width(6.dp))
+            RefIcon(RefIcons.chevronDown, null, tint = Light.refPlaceholder, size = 18.dp)
+        }
+        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+            RefPencilDashed(onClick = onNewChat)
+            Spacer(Modifier.width(6.dp))
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(Light.avatar)
+                    .pressable(onClick = onAvatar),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("H", color = Light.ink, fontSize = 13.sp)
+            }
+            Spacer(Modifier.width(4.dp))
         }
     }
 }
 
-/** One suggestion: a thin line icon, then two lines of text. */
+/** One suggestion: a thin line icon, then one line of text. Tapping it fills the composer. */
 @Composable
-private fun SuggestionRow(icon: Int, label: String) {
+private fun SuggestionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onPick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .pressable(onClick = onPick)
+            .padding(start = 40.dp, end = 24.dp, top = 17.dp, bottom = 17.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AIcon(icon, contentDescription = null, tint = Light.ink, size = 24.dp)
-        Spacer(Modifier.width(20.dp))
-        Text(label, color = Light.ink, fontSize = 19.sp, lineHeight = 26.sp)
+        Box(Modifier.width(24.dp), contentAlignment = Alignment.CenterStart) {
+            RefIcon(icon, null, size = 20.dp)
+        }
+        Spacer(Modifier.width(26.dp))
+        Text(
+            label,
+            color = Light.refInk,
+            fontSize = 15.sp,
+            lineHeight = 21.sp,
+            letterSpacing = (-0.1).sp,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        )
     }
 }
