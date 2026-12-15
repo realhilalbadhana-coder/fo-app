@@ -105,8 +105,9 @@ fun TaskThreadScreen(
                         ThreadTurn(
                             message = message,
                             isLast = index == messages.lastIndex && !thinking,
-                            onRetry = onSend,
-                            onNewChat = onNewTask,
+                            // No action row on a task thread until each action does something
+                            // real here: copy, share, read aloud, run again, more.
+                            showActions = false,
                         )
                     }
                     if (thinking) {
