@@ -73,8 +73,9 @@ def is_fo_owner(account_id, record):
         return False
     return account_id in FO_OWNER_ACCOUNTS
 
-# The Task tab opens to everyone only when this is set and the per-user path is proven.
-TASK_OPEN = os.environ.get("TASK_OPEN", "0").strip() == "1"
+# The Task tab is open to every account, each on its own backend. Set TASK_OPEN=0 to
+# close it again without a code change; the owner's Fo path is unaffected either way.
+TASK_OPEN = os.environ.get("TASK_OPEN", "1").strip() != "0"
 
 STARTED_AT = time.time()
 STORE = Store()
