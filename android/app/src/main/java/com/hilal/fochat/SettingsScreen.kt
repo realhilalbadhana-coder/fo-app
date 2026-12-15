@@ -45,15 +45,21 @@ import kotlinx.coroutines.withContext
  * as an inline confirm with our own field, never a stock dialog.
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, hasPassword: Boolean = true) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onSignedOut: () -> Unit,
+    hasPassword: Boolean = true,
+    accountIdOverride: String? = null,
+    emailOverride: String? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var confirming by remember { mutableStateOf(false) }
     var password by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    val email = remember { runCatching { TokenStore.email(context) }.getOrNull().orEmpty() }
-    val accountId = remember { runCatching { TokenStore.accountId(context) }.getOrNull().orEmpty() }
+    val email = remember { emailOverride ?: runCatching { TokenStore.email(context) }.getOrNull().orEmpty() }
+    val accountId = remember { accountIdOverride ?: runCatching { TokenStore.accountId(context) }.getOrNull().orEmpty() }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val version = BuildConfig.VERSION_NAME
 
