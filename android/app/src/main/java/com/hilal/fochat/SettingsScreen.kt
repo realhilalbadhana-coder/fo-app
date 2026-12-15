@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,6 +53,8 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, hasPassword: Boo
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val email = remember { runCatching { TokenStore.email(context) }.getOrNull().orEmpty() }
+    val accountId = remember { runCatching { TokenStore.accountId(context) }.getOrNull().orEmpty() }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val version = BuildConfig.VERSION_NAME
 
     Box(Modifier.fillMaxSize()) {
@@ -87,6 +90,35 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, hasPassword: Boo
                         color = Light.ink,
                         fontSize = 17.sp,
                     )
+                    if (accountId.isNotBlank()) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Account ID", color = Light.inkSoft, fontSize = 13.sp)
+                                Spacer(Modifier.height(3.dp))
+                                Text(
+                                    accountId,
+                                    color = Light.ink,
+                                    fontSize = 14.sp,
+                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Light.tile)
+                                    .pressable {
+                                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(accountId))
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                AIcon(AIcons.copy, contentDescription = "Copy the account id", tint = Light.ink, size = 18.dp)
+                            }
+                        }
+                    }
                 }
                 Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(1.dp).background(Light.hairline))
                 Row(
