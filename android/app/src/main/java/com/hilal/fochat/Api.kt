@@ -40,7 +40,12 @@ sealed class StreamEvent {
     data class Replace(val text: String) : StreamEvent()
 
     /** The turn finished and is saved on the server. */
-    data class Done(val answer: String, val conversationId: String, val latencyMs: Int) : StreamEvent()
+    data class Done(
+        val answer: String,
+        val conversationId: String,
+        val latencyMs: Int,
+        val turnIndex: Int = -1,
+    ) : StreamEvent()
 
     data class Failed(val message: String, val signedOut: Boolean = false) : StreamEvent()
 }
@@ -366,6 +371,7 @@ object Api {
                                             answer = frame.optString("answer"),
                                             conversationId = frame.optString("conversationId"),
                                             latencyMs = frame.optInt("latencyMs"),
+                                            turnIndex = frame.optInt("turnIndex", -1),
                                         ),
                                     )
                                     finished = true
@@ -484,6 +490,22 @@ object Api {
             progress = json.optString("progress"),
             conversationId = json.optString("conversationId"),
         )
+    }
+
+    /** Ask a running task to end at its next step. The server ends it cleanly and marks it stopped. */
+    fun taskStop(context: Context, conversationId: String): ApiResult<String> = guard {
+        val json = authed(context, "/api/task/stop", JSONObject().put("conversationId", conversationId))
+        json.optString("status", "")
+    }
+
+    /** Record a vote on one answer turn. The server keeps it with the turn. */
+    fun vote(context: Context, conversationId: String, turnIndex: Int, vote: String): ApiResult<String> = guard {
+        val json = authed(
+            context,
+            "/api/chat/vote",
+            JSONObject().put("conversationId", conversationId).put("index", turnIndex).put("vote", vote),
+        )
+        json.optString("vote", "")
     }
 
     fun taskCall(context: Context): ApiResult<TaskCall> = guard {
