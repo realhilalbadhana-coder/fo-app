@@ -259,3 +259,9 @@ fun SettingsOwner393() {
         accountIdOverride = "acct_0e89c036a2984ac424399930",
     )
 }
+
+@Preview(name = "task-user", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun TaskUser393() {
+    TaskTabScreen(owner = false, preview = true, previewConversations = sampleTaskConversations)
+}
