@@ -529,7 +529,15 @@ fun ChatSession(
         scope.launch {
             var finished = false
             var blocked = false
-            Api.chatStream(context, text, sentConversation, ModelChoice.key, image = payload, handle = stream)
+            Api.chatStream(
+                context,
+                text,
+                sentConversation,
+                ModelChoice.key,
+                image = payload,
+                handle = stream,
+                newChat = sentConversation == null,
+            )
                 .collect { event ->
                     when (event) {
                         is StreamEvent.Stage -> stage = event.stage
