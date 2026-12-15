@@ -57,8 +57,6 @@ fun DrawerPanel(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f),
             )
-            IconButtonTint(AIcons.search, "Search", Light.ink, 26, onClick = { onOpenSection("search") })
-            Spacer(Modifier.width(14.dp))
             IconButtonTint(AIcons.close, "Close", Light.ink, 26, onClick = onClose)
         }
         Spacer(Modifier.height(26.dp))
@@ -80,17 +78,8 @@ fun DrawerPanel(
                 Text(chatsNote, color = Light.textSecondary, fontSize = 15.sp)
                 Spacer(Modifier.height(22.dp))
             }
-            DrawerRow(AIcons.library, "Library") { onOpenSection("library") }
-            DrawerRow(AIcons.image, "Images") { onOpenSection("images") }
-            DrawerRow(AIcons.clock, "Scheduled") { onOpenSection("scheduled") }
-            DrawerRow(AIcons.cap, "Students") { onOpenSection("students") }
-            DrawerRow(AIcons.more, "More") { onOpenSection("more") }
-            Spacer(Modifier.height(30.dp))
-            Text("Notebooks", color = Light.inkSoft, fontSize = 19.sp)
-            Spacer(Modifier.height(8.dp))
-            DrawerRow(AIcons.plus, "New notebook") { onOpenSection("notebooks") }
-            DrawerRow(AIcons.notebook, "All notebooks", faded = true) { onOpenSection("notebooks") }
-            Spacer(Modifier.height(20.dp))
+            // Nothing here that opens an empty placeholder: the sections below had no data
+            // behind them yet, so they are off the drawer until they do.
         }
         Row(
             modifier = Modifier
