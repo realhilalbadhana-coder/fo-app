@@ -57,6 +57,8 @@ data class ThreadMessage(
     val text: String,
     val isError: Boolean = false,
     val image: androidx.compose.ui.graphics.ImageBitmap? = null,
+    /** Where this turn sits in the conversation on the server, or -1 if it is not saved there. */
+    val turnIndex: Int = -1,
 )
 
 /** Shrink the picked picture to something a model will take, and hand back a data URL. */
@@ -111,6 +113,10 @@ fun ChatThreadScreen(
     stage: String? = null,
     streamingText: String = "",
     onStop: () -> Unit = {},
+    initialVotes: Map<Int, Boolean> = emptyMap(),
+    onRename: (String) -> Unit = {},
+    onDelete: () -> Unit = {},
+    conversationTitle: String = "",
     draft: String = "",
     onDraftChange: (String) -> Unit = {},
     onSend: () -> Unit = {},
@@ -129,11 +135,13 @@ fun ChatThreadScreen(
     onSpeak: (String) -> Unit = {},
     onFeedback: (String, Boolean) -> Unit = { _, _ -> },
 ) {
-    var votes by remember { mutableStateOf(mapOf<String, Boolean>()) }
+    var votes by remember(initialVotes) { mutableStateOf(initialVotes) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var picker by remember { mutableStateOf(false) }
     var topMenu by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     val count = messages.size + if (thinking) 1 else 0
     val atBottom by remember { derivedStateOf { !listState.canScrollForward } }
     val jump = showJump && !atBottom
@@ -186,12 +194,15 @@ fun ChatThreadScreen(
                             ThreadTurn(
                                 message,
                                 isLast = index == messages.lastIndex && !thinking,
-                                vote = votes[message.id],
+                                vote = votes[message.turnIndex],
                                 onCopy = onCopy,
                                 onRetry = onRetry,
                                 onShare = onShare,
                                 onSpeak = onSpeak,
-                                onVote = { good -> votes = votes + (message.id to good); onFeedback(message.id, good) },
+                                onVote = { good ->
+                                    if (message.turnIndex >= 0) votes = votes + (message.turnIndex to good)
+                                    onFeedback(message.id, good)
+                                },
                                 onNewChat = onNewChat,
                             )
                         }
@@ -313,6 +324,14 @@ fun ChatThreadScreen(
                             messages.lastOrNull { !it.fromUser }?.let { onCopy(it.text) }
                         },
                     )
+                    DropdownMenuItem(
+                        text = { Text("Rename this chat", color = Light.ink, fontSize = 15.sp) },
+                        onClick = { topMenu = false; renaming = true },
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Delete this chat", color = Light.ink, fontSize = 15.sp) },
+                        onClick = { topMenu = false; deleting = true },
+                    )
                 }
             }
             if (picker) {
@@ -323,6 +342,36 @@ fun ChatThreadScreen(
                         .clickable { picker = false },
                 )
                 ModelPickerPanel(onPick = { picker = false }, onClose = { picker = false })
+            }
+            if (renaming) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0x22000000))
+                        .clickable { renaming = false },
+                )
+                TextPromptPanel(
+                    title = "Rename this chat",
+                    initial = conversationTitle,
+                    placeholder = "Name this chat",
+                    onCancel = { renaming = false },
+                    onSave = { renaming = false; onRename(it) },
+                )
+            }
+            if (deleting) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(Color(0x22000000))
+                        .clickable { deleting = false },
+                )
+                ConfirmPanel(
+                    title = "Delete this chat?",
+                    body = "The whole conversation is removed from your account. This cannot be undone.",
+                    confirmLabel = "Delete",
+                    onCancel = { deleting = false },
+                    onConfirm = { deleting = false; onDelete() },
+                )
             }
         }
     }
@@ -439,6 +488,8 @@ fun ChatSession(
     onPickHandled: () -> Unit = {},
     initialMessage: String? = null,
     onInitialHandled: () -> Unit = {},
+    openConversationId: String? = null,
+    onOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -449,6 +500,8 @@ fun ChatSession(
     var seconds by remember { mutableIntStateOf(0) }
     var stage by remember { mutableStateOf<String?>(null) }
     var streamingText by remember { mutableStateOf("") }
+    var loadedVotes by remember { mutableStateOf(mapOf<Int, Boolean>()) }
+    var loadedTitle by remember { mutableStateOf("") }
     var handle by remember { mutableStateOf<ChatStreamHandle?>(null) }
     var pendingImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var pendingPayload by remember { mutableStateOf<String?>(null) }
@@ -555,6 +608,7 @@ fun ChatSession(
                                 fromUser = false,
                                 text = event.answer,
                                 isError = blocked,
+                                turnIndex = event.turnIndex,
                             )
                         }
                         is StreamEvent.Failed -> {
@@ -586,6 +640,29 @@ fun ChatSession(
         }
     }
 
+    LaunchedEffect(openConversationId) {
+        val id = openConversationId ?: return@LaunchedEffect
+        when (val result = withContext(Dispatchers.IO) { Api.historyOpen(context, id) }) {
+            is ApiResult.Ok -> {
+                messages = result.value.map { turn ->
+                    ThreadMessage(fromUser = turn.role == "user", text = turn.text)
+                }
+                loadedVotes = result.value.mapIndexedNotNull { index, turn ->
+                    when (turn.vote) {
+                        "up" -> index to true
+                        "down" -> index to false
+                        else -> null
+                    }
+                }.toMap()
+                conversationId = id
+            }
+            is ApiResult.Failure -> {
+                messages = messages + ThreadMessage(fromUser = false, text = result.message, isError = true)
+            }
+        }
+        onOpened()
+    }
+
     LaunchedEffect(initialMessage) {
         if (!initialMessage.isNullOrBlank() && !thinking) {
             draft = initialMessage
@@ -604,6 +681,28 @@ fun ChatSession(
         stage = stage,
         streamingText = streamingText,
         onStop = { handle?.cancel() },
+        initialVotes = loadedVotes,
+        conversationTitle = loadedTitle,
+        onRename = { title ->
+            val id = conversationId
+            if (id != null) {
+                loadedTitle = title
+                scope.launch { withContext(Dispatchers.IO) { Api.renameConversation(context, id, title) } }
+            }
+        },
+        onDelete = {
+            val id = conversationId
+            if (id != null) {
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) { Api.deleteConversation(context, id) }
+                    if (result is ApiResult.Ok) {
+                        messages = emptyList()
+                        conversationId = null
+                        loadedTitle = ""
+                    }
+                }
+            }
+        },
         onBack = onExit,
         startVoice = startVoice,
         onVoiceHandled = onVoiceHandled,
@@ -624,6 +723,16 @@ fun ChatSession(
         onNewChat = { newChat() },
         onShare = { shareText(it) },
         onSpeak = { speak(it) },
-        onFeedback = { _, _ -> },
+        onFeedback = { messageId, good ->
+            val target = messages.firstOrNull { it.id == messageId }
+            val id = conversationId
+            if (target != null && target.turnIndex >= 0 && id != null) {
+                scope.launch {
+                    withContext(Dispatchers.IO) {
+                        Api.vote(context, id, target.turnIndex, if (good) "up" else "down")
+                    }
+                }
+            }
+        },
     )
 }
