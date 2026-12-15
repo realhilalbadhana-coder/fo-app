@@ -295,6 +295,24 @@ fun DeletePanelPreview() {
     }
 }
 
+@Preview(name = "ref-chat-empty", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun RefChatEmpty() {
+    HomeScreen(greetingName = "Hilal", taskEnabled = true)
+}
+
+@Preview(name = "ref-task-empty", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun RefTaskEmpty() {
+    HomeScreen(greetingName = "Hilal", taskEnabled = true, initialTab = 1)
+}
+
+@Preview(name = "ref-chat-keyboard", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun RefChatKeyboard() {
+    HomeScreen(greetingName = "Hilal", taskEnabled = true, keyboardUp = true)
+}
+
 @Preview(name = "settings-393", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun Settings393() {
