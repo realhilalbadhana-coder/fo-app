@@ -183,6 +183,28 @@ fun ThreadTyping() {
     ChatThreadScreen(draft = "Shall I send it tonight?", thinking = true, thinkingSeconds = 3)
 }
 
+@Preview(name = "thread-streaming", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun ThreadStreaming() {
+    ChatThreadScreen(
+        messages = listOf(ThreadMessage(fromUser = true, text = "What is a river?")),
+        thinking = true,
+        stage = "writing",
+        streamingText = "A river is water moving downhill in a channel it has cut itself. Rivers carry",
+    )
+}
+
+@Preview(name = "thread-thinking", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun ThreadThinking() {
+    ChatThreadScreen(
+        messages = listOf(ThreadMessage(fromUser = true, text = "What is a river?")),
+        thinking = true,
+        stage = "thinking",
+        thinkingSeconds = 2,
+    )
+}
+
 @Preview(name = "settings-393", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun Settings393() {
