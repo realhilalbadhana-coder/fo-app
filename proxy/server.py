@@ -362,6 +362,27 @@ def ask_fo(message, conversation_id):
     )
 
 
+def model_messages(message_text, data, strict=False, prefix=""):
+    """The messages our own model gets: the rules, this account's profile, its own turns."""
+    profile = profile_line(data) or "Nothing is known about this person beyond this conversation."
+    system = "\n".join([STRICT_INSTRUCTION if strict else INSTRUCTION, profile])
+    messages = [{"role": "system", "content": system}]
+    for turn in (data.get("turns") or [])[-12:]:
+        role = "assistant" if turn.get("role") == "assistant" else "user"
+        messages.append({"role": role, "content": str(turn.get("text") or "")[:2000]})
+    body = (prefix + "\n" + message_text) if prefix else message_text
+    messages.append({"role": "user", "content": body})
+    return messages
+
+
+def _sentence_cut(text):
+    """Where the next complete sentence ends, or 0 when there is not one yet."""
+    for index, char in enumerate(text):
+        if char in ".!?\n" and index + 1 <= len(text):
+            return index + 1
+    return 0
+
+
 def ask_model(message_text, data, model_key, strict=False, prefix="", image=None):
     """One turn on our own model provider, with this account's own history and the same prefix."""
     if providers is None or len(providers.RING) == 0:
@@ -1165,6 +1186,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/auth/google/exchange":
                 self._google_exchange(started)
                 return
+            if path == "/api/chat/stream":
+                account_id, record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                self._chat_stream(account_id, record, started)
+                return
             if path == "/api/chat":
                 self._pending_body = self._read_json()
                 account_id, record = self._require_account()
@@ -1819,6 +1847,127 @@ class Handler(BaseHTTPRequestHandler):
         result = STORE.delete_account(account_id)
         self._send(200, {"deleted": True, "accountId": account_id, "result": result})
         self._log("POST", "/api/admin/delete-account", 200, started)
+
+    def _chat_stream(self, account_id, record, started):
+        """The same turn as /api/chat, written out as it is produced.
+
+        Only stages that are actually happening are sent. A sentence is checked against the
+        guard before it leaves the server, so nothing another account said can appear on
+        this person's screen even for a moment.
+        """
+        if CHAT_ENGINE != "nvidia" or providers is None or len(providers.RING) == 0:
+            raise UpstreamError(503, "chat_unconfigured", "Streaming needs our own model keys.")
+        body = self._read_json()
+        message = str(body.get("message") or "").strip()
+        if not message:
+            raise UpstreamError(400, "empty_message", "message is required.")
+        if len(message) > MAX_MESSAGE_CHARS:
+            raise UpstreamError(400, "message_too_long", "message is longer than %d characters." % MAX_MESSAGE_CHARS)
+        if STORE.count("chat:acct:%s:%s" % (account_id, int(time.time() // 60)), 120) > CHAT_PER_MINUTE_ACCOUNT:
+            bump("rateLimited")
+            raise UpstreamError(429, "rate_limited", "Too many messages in a minute. Wait a moment.")
+        if STORE.count("chat:ip:%s:%s" % (self._client_ip(), int(time.time() // 60)), 120) > CHAT_PER_MINUTE_IP:
+            bump("rateLimited")
+            raise UpstreamError(429, "rate_limited", "Too many messages from this connection. Wait a moment.")
+
+        data = STORE.data(account_id)
+        conversation_id = data.get("conversationId") or ""
+        requested = str(body.get("conversationId") or "").strip()
+        if requested and conversation_id and requested != conversation_id:
+            bump("unauthorized")
+            raise UpstreamError(401, "user_mismatch", "That conversation does not belong to this account.")
+        model_key = str(body.get("model") or "auto").strip().lower()
+        messages = model_messages(message, data)
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("X-Accel-Buffering", "no")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+
+        def emit(event, payload):
+            self.wfile.write(("event: %s\ndata: %s\n\n" % (event, json.dumps(payload))).encode("utf-8"))
+            self.wfile.flush()
+
+        shown = []
+        buffer = ""
+        stopped = False
+        blocked = False
+        try:
+            emit("stage", {"stage": "thinking"})
+            first = True
+            for piece in providers.stream_chat(messages, model_key, max_tokens=MAX_ANSWER_TOKENS):
+                if first:
+                    first = False
+                    emit("stage", {"stage": "writing"})
+                buffer += piece
+                while True:
+                    cut = _sentence_cut(buffer)
+                    if cut <= 0:
+                        break
+                    candidate = "".join(shown) + buffer[:cut]
+                    if evaluate(candidate, data, message, candidate):
+                        blocked = True
+                        break
+                    emit("chunk", {"text": buffer[:cut]})
+                    shown.append(buffer[:cut])
+                    buffer = buffer[cut:]
+                if blocked:
+                    break
+            if not blocked and buffer:
+                candidate = "".join(shown) + buffer
+                if evaluate(candidate, data, message, candidate):
+                    blocked = True
+                else:
+                    emit("chunk", {"text": buffer})
+                    shown.append(buffer)
+        except (BrokenPipeError, ConnectionResetError):
+            stopped = True
+        except providers.ProviderError as error:
+            if not shown:
+                self._log("POST", "/api/chat/stream", 502, started)
+                try:
+                    emit("error", {"code": "model_unavailable", "message": error.message})
+                except Exception:
+                    pass
+                return
+            blocked = True
+
+        if stopped:
+            print("[stream] account=%s stopped_by_client chars=%d" % (account_id, len("".join(shown))), flush=True)
+            return
+
+        answer = "".join(shown)
+        if blocked:
+            bump("guardHits")
+            answer = REFUSAL_OTHER
+            try:
+                emit("replace", {"text": answer})
+            except Exception:
+                pass
+
+        try:
+            emit("stage", {"stage": "saving"})
+        except Exception:
+            pass
+        data["conversationId"] = conversation_id
+        data = note_facts(data, message)
+        data = append_turn(data, "user", message)
+        data = append_turn(data, "assistant", answer)
+        STORE.save_data(account_id, data)
+        STORE.guard_add(_own_tokens(data), account_id)
+        try:
+            emit("done", {
+                "answer": answer,
+                "conversationId": conversation_id,
+                "latencyMs": int((time.monotonic() - started) * 1000),
+                "blocked": blocked,
+            })
+        except Exception:
+            pass
+        self._log("POST", "/api/chat/stream", 200, started)
 
     def _delete_account(self, account_id, record, started):
         body = getattr(self, "_pending_body", None) or {}
