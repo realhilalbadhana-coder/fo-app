@@ -205,6 +205,32 @@ fun ThreadThinking() {
     )
 }
 
+@Preview(name = "task-thread-running", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun TaskThreadRunning() {
+    TaskThreadScreen(
+        messages = listOf(
+            ThreadMessage(fromUser = true, text = "Email my landlord about the heater and ask for a repair date."),
+            ThreadMessage(fromUser = false, text = "I drafted the email and checked the date in your calendar."),
+        ),
+        thinking = true,
+        stage = "writing",
+        streamingText = "Next I will send it to him and keep the reply",
+        footnote = "Task runs on this account only.",
+        title = "Task",
+    )
+}
+
+@Preview(name = "task-thread-empty", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun TaskThreadEmpty() {
+    TaskThreadScreen(
+        emptyLine = "Tasks are not available on this account yet.",
+        footnote = "The task tab needs an account that can act for you.",
+        title = "Task",
+    )
+}
+
 @Preview(name = "settings-393", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun Settings393() {
