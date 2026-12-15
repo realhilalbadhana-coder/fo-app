@@ -38,6 +38,15 @@ def check(name, ok, extra=""):
     return ok
 
 
+def turns_of(store, account_id):
+    """The turns of that account's active conversation, wherever the model keeps them."""
+    data = store.data(account_id)
+    convs = data.get("conversations") or []
+    active = data.get("activeConversationId")
+    conv = next((c for c in convs if c.get("id") == active), convs[-1] if convs else {})
+    return conv.get("turns") or []
+
+
 def signup(tag):
     email = "stream-%s-%d@example.com" % (tag, int(time.time() * 1000))
     status, body = call("/api/signup", {"email": email, "password": "password-123"})
@@ -113,8 +122,8 @@ def main():
         good &= check("no error frame", "error" not in events, events)
 
         # 2. the streamed turn is stored against this account only
-        turns_a = srv.STORE.data(id_a).get("turns") or []
-        turns_b = srv.STORE.data(id_b).get("turns") or []
+        turns_a = turns_of(srv.STORE, id_a)
+        turns_b = turns_of(srv.STORE, id_b)
         stored = [t for t in turns_a if t.get("role") == "assistant"]
         good &= check("the answer is stored on its own account",
                       bool(stored) and stored[-1].get("text", "").strip() == done[0]["answer"].strip(), len(turns_a))
@@ -170,7 +179,7 @@ def main():
         good &= check("the done frame says it was blocked",
                       bool([p for n, p in frames_c if n == "done"]) and [p for n, p in frames_c if n == "done"][0].get("blocked") is True,
                       [p for n, p in frames_c if n == "done"])
-        stored_c = [t for t in (srv.STORE.data(id_c).get("turns") or []) if t.get("role") == "assistant"]
+        stored_c = [t for t in turns_of(srv.STORE, id_c) if t.get("role") == "assistant"]
         good &= check("the refusal is what gets stored", bool(stored_c) and planted not in stored_c[-1].get("text", ""),
                       stored_c[-1].get("text", "")[:80] if stored_c else None)
 
