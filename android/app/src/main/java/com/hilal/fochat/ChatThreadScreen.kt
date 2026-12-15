@@ -108,6 +108,9 @@ fun ChatThreadScreen(
     messages: List<ThreadMessage> = demoThread,
     thinking: Boolean = false,
     thinkingSeconds: Int = 0,
+    stage: String? = null,
+    streamingText: String = "",
+    onStop: () -> Unit = {},
     draft: String = "",
     onDraftChange: (String) -> Unit = {},
     onSend: () -> Unit = {},
@@ -193,12 +196,28 @@ fun ChatThreadScreen(
                             )
                         }
                         if (thinking) {
-                            item(key = "thinking") {
-                                Text(
-                                    "Asterion is thinking\u2026 ${thinkingSeconds}s",
-                                    color = Light.textSecondary,
-                                    fontSize = 15.sp,
-                                )
+                            item(key = "streaming") {
+                                Column(Modifier.fillMaxWidth()) {
+                                    if (streamingText.isNotEmpty()) {
+                                        Text(
+                                            text = streamingText,
+                                            color = Light.text,
+                                            fontSize = 20.sp,
+                                            lineHeight = 29.sp,
+                                        )
+                                        Spacer(Modifier.height(8.dp))
+                                    }
+                                    Text(
+                                        text = when {
+                                            stage == "writing" && streamingText.isNotEmpty() -> "Writing\u2026"
+                                            stage == "saving" -> "Saving\u2026"
+                                            streamingText.isNotEmpty() -> "Writing\u2026"
+                                            else -> "Asterion is thinking\u2026 ${thinkingSeconds}s"
+                                        },
+                                        color = Light.textSecondary,
+                                        fontSize = 15.sp,
+                                    )
+                                }
                             }
                         }
                     }
@@ -245,6 +264,8 @@ fun ChatThreadScreen(
                         onPlus = onAttach,
                         onVoice = { dictate() },
                         placeholder = "Ask Asterion",
+                        busy = thinking,
+                        onStop = onStop,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = keyboardInset),
                     )
                     if (jump) {
@@ -424,6 +445,9 @@ fun ChatSession(
     var draft by remember { mutableStateOf("") }
     var thinking by remember { mutableStateOf(false) }
     var seconds by remember { mutableIntStateOf(0) }
+    var stage by remember { mutableStateOf<String?>(null) }
+    var streamingText by remember { mutableStateOf("") }
+    var handle by remember { mutableStateOf<ChatStreamHandle?>(null) }
     var pendingImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var pendingPayload by remember { mutableStateOf<String?>(null) }
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(
@@ -497,22 +521,58 @@ fun ChatSession(
         pendingPayload = null
         messages = messages + ThreadMessage(fromUser = true, text = text, image = picture)
         thinking = true
+        stage = null
+        streamingText = ""
         val sentConversation = conversationId
+        val stream = ChatStreamHandle()
+        handle = stream
         scope.launch {
-            val result = withContext(Dispatchers.IO) {
-                Api.chat(context, text, sentConversation, ModelChoice.key, image = payload)
+            var finished = false
+            var blocked = false
+            Api.chatStream(context, text, sentConversation, ModelChoice.key, image = payload, handle = stream)
+                .collect { event ->
+                    when (event) {
+                        is StreamEvent.Stage -> stage = event.stage
+                        is StreamEvent.Chunk -> streamingText += event.text
+                        is StreamEvent.Replace -> {
+                            blocked = true
+                            streamingText = event.text
+                        }
+                        is StreamEvent.Done -> {
+                            finished = true
+                            conversationId = event.conversationId
+                            messages = messages + ThreadMessage(
+                                fromUser = false,
+                                text = event.answer,
+                                isError = blocked,
+                            )
+                        }
+                        is StreamEvent.Failed -> {
+                            finished = true
+                            val kept = streamingText
+                            val note = if (kept.isNotEmpty()) "\n\n${event.message}" else event.message
+                            messages = messages + ThreadMessage(
+                                fromUser = false,
+                                text = if (kept.isNotEmpty()) kept + note else event.message,
+                                isError = true,
+                            )
+                            if (event.signedOut) onSignedOut()
+                        }
+                    }
+                }
+            if (!finished && stream.cancelled) {
+                // Stopped by the person: keep what had already arrived, and say so plainly.
+                val kept = streamingText.trim()
+                messages = messages + ThreadMessage(
+                    fromUser = false,
+                    text = if (kept.isEmpty()) "Stopped." else "$kept\n\n(stopped)",
+                    isError = kept.isEmpty(),
+                )
             }
+            streamingText = ""
+            stage = null
+            handle = null
             thinking = false
-            when (result) {
-                is ApiResult.Ok -> {
-                    conversationId = result.value.conversationId
-                    messages = messages + ThreadMessage(fromUser = false, text = result.value.answer)
-                }
-                is ApiResult.Failure -> {
-                    messages = messages + ThreadMessage(fromUser = false, text = result.message, isError = true)
-                    if (result.signedOut) onSignedOut()
-                }
-            }
         }
     }
 
@@ -531,6 +591,9 @@ fun ChatSession(
         draft = draft,
         onDraftChange = { draft = it },
         onSend = { send() },
+        stage = stage,
+        streamingText = streamingText,
+        onStop = { handle?.cancel() },
         onBack = onExit,
         startVoice = startVoice,
         onVoiceHandled = onVoiceHandled,
