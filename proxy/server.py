@@ -31,6 +31,7 @@ try:
 except Exception:  # a broken provider layer must never stop the server booting
     providers = None
 from memory import (
+    MAX_TURNS,
     append_turn,
     link_findings,
     note_facts,
@@ -367,7 +368,8 @@ def model_messages(message_text, data, strict=False, prefix=""):
     profile = profile_line(data) or "Nothing is known about this person beyond this conversation."
     system = "\n".join([STRICT_INSTRUCTION if strict else INSTRUCTION, profile])
     messages = [{"role": "system", "content": system}]
-    for turn in (data.get("turns") or [])[-12:]:
+    active = _active_conversation(data, create=False) or {}
+    for turn in (active.get("turns") or [])[-12:]:
         role = "assistant" if turn.get("role") == "assistant" else "user"
         messages.append({"role": role, "content": str(turn.get("text") or "")[:2000]})
     body = (prefix + "\n" + message_text) if prefix else message_text
@@ -381,6 +383,119 @@ def _sentence_cut(text):
         if char in ".!?\n" and index + 1 <= len(text):
             return index + 1
     return 0
+
+
+MAX_CONVERSATIONS = 50
+
+
+def _now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+def _title_for(text):
+    """A short name for a conversation, taken from what the person asked."""
+    words = str(text or "").split()
+    title = " ".join(words[:7]).strip()
+    if len(title) > 60:
+        title = title[:57].rstrip() + "..."
+    return title or "New chat"
+
+
+def _conversation_list(data):
+    """This account's conversations.
+
+    Older records kept one flat turn list; it becomes the first conversation, so
+    nothing anyone said is lost when this shape arrives.
+    """
+    convs = data.get("conversations")
+    if not isinstance(convs, list):
+        convs = []
+    legacy = data.get("turns")
+    if not convs and isinstance(legacy, list) and legacy:
+        first_user = next((t.get("text") for t in legacy if t.get("role") == "user"), "")
+        convs = [{
+            "id": "conv_" + secrets.token_hex(8),
+            "title": _title_for(first_user),
+            "createdAt": _now_iso(),
+            "updatedAt": _now_iso(),
+            "turns": [dict(t) for t in legacy],
+        }]
+    data["conversations"] = convs
+    data.pop("turns", None)
+    return convs
+
+
+def _new_conversation(data):
+    convs = _conversation_list(data)
+    conv = {
+        "id": "conv_" + secrets.token_hex(8),
+        "title": "",
+        "createdAt": _now_iso(),
+        "updatedAt": _now_iso(),
+        "turns": [],
+    }
+    convs.append(conv)
+    if len(convs) > MAX_CONVERSATIONS:
+        del convs[:len(convs) - MAX_CONVERSATIONS]
+    data["activeConversationId"] = conv["id"]
+    return conv
+
+
+def _find_conversation(data, conversation_id):
+    if not conversation_id:
+        return None
+    for conv in _conversation_list(data):
+        if conv.get("id") == conversation_id:
+            return conv
+    return None
+
+
+def _active_conversation(data, create=True):
+    convs = _conversation_list(data)
+    active_id = str(data.get("activeConversationId") or "")
+    for conv in convs:
+        if conv.get("id") == active_id:
+            return conv
+    if convs:
+        data["activeConversationId"] = convs[-1]["id"]
+        return convs[-1]
+    if not create:
+        return None
+    return _new_conversation(data)
+
+
+def _turn_into(conv, role, text, stopped=False):
+    """One turn in one conversation. A stopped turn keeps the question and no answer."""
+    turn = {"role": role, "text": str(text or "")[:2000], "at": _now_iso()}
+    if stopped:
+        turn["stopped"] = True
+    turns = conv.get("turns") or []
+    turns.append(turn)
+    conv["turns"] = turns[-MAX_TURNS:]
+    conv["updatedAt"] = _now_iso()
+    if role == "user" and not conv.get("title"):
+        conv["title"] = _title_for(text)
+    return conv
+
+
+def _conversation_summary(conv):
+    return {
+        "id": conv.get("id"),
+        "title": conv.get("title") or "New chat",
+        "createdAt": conv.get("createdAt") or "",
+        "updatedAt": conv.get("updatedAt") or "",
+        "turnCount": len(conv.get("turns") or []),
+    }
+
+
+def _history_payload(data):
+    convs = _conversation_list(data)
+    active = _active_conversation(data, create=False)
+    ordered = sorted(convs, key=lambda c: c.get("updatedAt") or "", reverse=True)
+    return {
+        "conversations": [_conversation_summary(c) for c in ordered],
+        "activeId": (active or {}).get("id") or "",
+    }
 
 
 def ask_model(message_text, data, model_key, strict=False, prefix="", image=None):
@@ -1186,6 +1301,13 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/auth/google/exchange":
                 self._google_exchange(started)
                 return
+            if path in ("/api/chat/new", "/api/chat/conversation", "/api/chat/rename", "/api/chat/delete"):
+                account_id, record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                self._conversation_route(account_id, started)
+                return
             if path == "/api/chat/stream":
                 account_id, record = self._require_account()
                 if not account_id:
@@ -1383,9 +1505,16 @@ class Handler(BaseHTTPRequestHandler):
 
         data = STORE.data(account_id)
         conversation_id = data.get("conversationId") or ""
-        if requested and conversation_id and requested != conversation_id:
-            bump("unauthorized")
-            raise UpstreamError(401, "user_mismatch", "That conversation does not belong to this account.")
+        if requested:
+            conv = _find_conversation(data, requested)
+            if conv is None:
+                bump("unauthorized")
+                raise UpstreamError(404, "no_conversation", "That conversation is not on this account.")
+            data["activeConversationId"] = conv["id"]
+        elif body.get("newChat"):
+            _new_conversation(data)
+        else:
+            _active_conversation(data)
 
         message_text = message.strip()
         context_text = " ".join(
@@ -1433,8 +1562,9 @@ class Handler(BaseHTTPRequestHandler):
         t_store = time.monotonic()
         data["conversationId"] = conversation_id
         data = note_facts(data, message_text)
-        data = append_turn(data, "user", message_text)
-        data = append_turn(data, "assistant", answer)
+        active = _active_conversation(data)
+        _turn_into(active, "user", message_text)
+        _turn_into(active, "assistant", answer)
         STORE.save_data(account_id, data)
         STORE.guard_add(_own_tokens(data), account_id)
 
@@ -1444,7 +1574,7 @@ class Handler(BaseHTTPRequestHandler):
             200,
             {
                 "answer": answer,
-                "conversationId": conversation_id,
+                "conversationId": active["id"],
                 "latencyMs": latency_ms,
                 "timingMs": {
                     "upstream": upstream_ms,
@@ -1873,9 +2003,15 @@ class Handler(BaseHTTPRequestHandler):
         data = STORE.data(account_id)
         conversation_id = data.get("conversationId") or ""
         requested = str(body.get("conversationId") or "").strip()
-        if requested and conversation_id and requested != conversation_id:
-            bump("unauthorized")
-            raise UpstreamError(401, "user_mismatch", "That conversation does not belong to this account.")
+        if requested:
+            conv = _find_conversation(data, requested)
+            if conv is None:
+                bump("unauthorized")
+                raise UpstreamError(404, "no_conversation", "That conversation is not on this account.")
+            data["activeConversationId"] = conv["id"]
+        elif body.get("newChat"):
+            _new_conversation(data)
+        active = _active_conversation(data)
         model_key = str(body.get("model") or "auto").strip().lower()
         messages = model_messages(message, data)
 
@@ -1936,7 +2072,12 @@ class Handler(BaseHTTPRequestHandler):
             blocked = True
 
         if stopped:
+            # Stopped by the person: keep what they asked, never the half-written answer.
             print("[stream] account=%s stopped_by_client chars=%d" % (account_id, len("".join(shown))), flush=True)
+            data = note_facts(data, message)
+            active = _active_conversation(data)
+            _turn_into(active, "user", message, stopped=True)
+            STORE.save_data(account_id, data)
             return
 
         answer = "".join(shown)
@@ -1954,14 +2095,15 @@ class Handler(BaseHTTPRequestHandler):
             pass
         data["conversationId"] = conversation_id
         data = note_facts(data, message)
-        data = append_turn(data, "user", message)
-        data = append_turn(data, "assistant", answer)
+        active = _active_conversation(data)
+        _turn_into(active, "user", message)
+        _turn_into(active, "assistant", answer)
         STORE.save_data(account_id, data)
         STORE.guard_add(_own_tokens(data), account_id)
         try:
             emit("done", {
                 "answer": answer,
-                "conversationId": conversation_id,
+                "conversationId": active["id"],
                 "latencyMs": int((time.monotonic() - started) * 1000),
                 "blocked": blocked,
             })
@@ -1982,24 +2124,103 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, result)
         self._log("POST", "/api/delete-account", 200, started)
 
-    def _history(self, account_id, started):
-        query = (self.path or "").split("?", 1)[1] if "?" in (self.path or "") else ""
-        params = {}
-        for pair in query.split("&"):
-            if not pair:
-                continue
-            key, _, value = pair.partition("=")
-            params[urllib.parse.unquote_plus(key)] = urllib.parse.unquote_plus(value)
-        requested = (params.get("conversationId") or "").strip()
+    def _conversation_route(self, account_id, started):
+        """New, open, rename, delete: always inside the signed-in account, never an id from the app.
+
+        A conversation id that is not this account's answers 404, the same way the Task
+        routes do, so another account cannot even learn that an id exists.
+        """
+        path = (self.path or "").split("?")[0]
+        body = self._read_json()
         data = STORE.data(account_id)
-        conversation_id = data.get("conversationId") or ""
-        if requested and conversation_id and requested != conversation_id:
-            raise UpstreamError(401, "user_mismatch", "That conversation does not belong to this account.")
-        conversation_id = conversation_id or requested
-        if not conversation_id:
-            raise UpstreamError(404, "no_conversation", "This account has no conversation yet.")
-        history = get_history(conversation_id)
-        self._send(200, history)
+        if path == "/api/chat/new":
+            conv = _new_conversation(data)
+            STORE.save_data(account_id, data)
+            self._send(200, {"id": conv["id"], "title": conv["title"] or "New chat", "turns": []})
+            self._log("POST", path, 200, started)
+            return
+        conversation_id = str(body.get("id") or body.get("conversationId") or "").strip()
+        conv = _find_conversation(data, conversation_id)
+        if conv is None:
+            bump("unauthorized")
+            print("[history-denied] account=%s" % account_id, flush=True)
+            raise UpstreamError(404, "no_conversation", "That conversation is not on this account.")
+        if path == "/api/chat/conversation":
+            data["activeConversationId"] = conv["id"]
+            STORE.save_data(account_id, data)
+            self._send(200, {
+                "id": conv["id"],
+                "title": conv.get("title") or "New chat",
+                "turns": conv.get("turns") or [],
+                "updatedAt": conv.get("updatedAt") or "",
+            })
+        elif path == "/api/chat/rename":
+            title = " ".join(str(body.get("title") or "").split())[:60]
+            if not title:
+                raise UpstreamError(400, "empty_title", "Give the conversation a name.")
+            conv["title"] = title
+            conv["updatedAt"] = _now_iso()
+            STORE.save_data(account_id, data)
+            self._send(200, {"id": conv["id"], "title": title})
+        elif path == "/api/chat/delete":
+            data["conversations"] = [c for c in _conversation_list(data) if c.get("id") != conv["id"]]
+            if data.get("activeConversationId") == conv["id"]:
+                remaining = data["conversations"]
+                data["activeConversationId"] = remaining[-1]["id"] if remaining else ""
+            STORE.save_data(account_id, data)
+            self._send(200, {
+                "deleted": True,
+                "id": conv["id"],
+                "activeId": data.get("activeConversationId") or "",
+            })
+        self._log("POST", path, 200, started)
+
+    def _history(self, account_id, started):
+        """This account's own conversations: the list, one conversation, or a search inside them."""
+        query = (self.path or "").split("?", 1)[1] if "?" in (self.path or "") else ""
+        params = urllib.parse.parse_qs(query)
+        conversation_id = (params.get("id") or [""])[0].strip()
+        term = (params.get("q") or [""])[0].strip()
+        data = STORE.data(account_id)
+        if conversation_id:
+            conv = _find_conversation(data, conversation_id)
+            if conv is None:
+                bump("unauthorized")
+                print("[history-denied] account=%s" % account_id, flush=True)
+                raise UpstreamError(404, "no_conversation", "That conversation is not on this account.")
+            self._send(200, {
+                "id": conv["id"],
+                "title": conv.get("title") or "New chat",
+                "turns": conv.get("turns") or [],
+                "updatedAt": conv.get("updatedAt") or "",
+            })
+            self._log("GET", "/api/history", 200, started)
+            return
+        if not term:
+            self._send(200, _history_payload(data))
+            self._log("GET", "/api/history", 200, started)
+            return
+        needle = term.lower()
+        results = []
+        for conv in _conversation_list(data):
+            matches = []
+            for turn in conv.get("turns") or []:
+                text = str(turn.get("text") or "")
+                if needle in text.lower():
+                    matches.append({
+                        "role": turn.get("role"),
+                        "text": text[:400],
+                        "at": turn.get("at") or "",
+                    })
+            if matches:
+                results.append({
+                    "id": conv.get("id"),
+                    "title": conv.get("title") or "New chat",
+                    "updatedAt": conv.get("updatedAt") or "",
+                    "matches": matches[:5],
+                })
+        results.sort(key=lambda r: r.get("updatedAt") or "", reverse=True)
+        self._send(200, {"query": term, "results": results[:20]})
         self._log("GET", "/api/history", 200, started)
 
 
