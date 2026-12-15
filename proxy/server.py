@@ -677,6 +677,22 @@ def build_prompt(message, data, strict=False):
     return "\n".join(parts)
 
 
+# A run of digits long enough to be an account, card or phone number rather than a year,
+# a price or a quantity. Four-digit years and short numbers stay below it on purpose.
+DIGIT_RUN = re.compile(r"\d(?:[\d\s\-]{4,})\d")
+DIGIT_RUN_MIN = 6
+
+
+def _digit_runs(text):
+    """Digit runs in the text, spaces and dashes removed, so 4111 1111 and 41111111 match."""
+    runs = []
+    for match in DIGIT_RUN.finditer(text or ""):
+        digits = re.sub(r"\D", "", match.group(0))
+        if len(digits) >= DIGIT_RUN_MIN:
+            runs.append(digits)
+    return runs
+
+
 def evaluate(answer, data, message_text, context_text):
     codes = []
     allowed = set(message_text.lower().split())
@@ -690,6 +706,13 @@ def evaluate(answer, data, message_text, context_text):
             break
     codes.extend(link_findings(answer, PROTECTED_TERMS))
     codes.extend(pattern_findings(answer, context_text))
+    # A long number nobody in this conversation said: it cannot be this person's own,
+    # and a number spelled out in words is still not caught by this.
+    allowed_digits = set(_digit_runs(context_text))
+    for run in _digit_runs(answer):
+        if run not in allowed_digits:
+            codes.append("long_number")
+            break
     return sorted(set(codes))
 
 
@@ -2017,6 +2040,9 @@ class Handler(BaseHTTPRequestHandler):
             raise UpstreamError(429, "rate_limited", "Too many messages from this connection. Wait a moment.")
 
         data = STORE.data(account_id)
+        # What the person brought with them in this turn: their words, their profile, their
+        # own facts. The guard allows these and nothing else.
+        context_text = " ".join([message, profile_line(data), " ".join(data.get("facts") or [])])
         conversation_id = data.get("conversationId") or ""
         requested = str(body.get("conversationId") or "").strip()
         if requested:
@@ -2060,7 +2086,7 @@ class Handler(BaseHTTPRequestHandler):
                     if cut <= 0:
                         break
                     candidate = "".join(shown) + buffer[:cut]
-                    if evaluate(candidate, data, message, candidate):
+                    if evaluate(candidate, data, message, context_text):
                         blocked = True
                         break
                     emit("chunk", {"text": buffer[:cut]})
@@ -2070,7 +2096,7 @@ class Handler(BaseHTTPRequestHandler):
                     break
             if not blocked and buffer:
                 candidate = "".join(shown) + buffer
-                if evaluate(candidate, data, message, candidate):
+                if evaluate(candidate, data, message, context_text):
                     blocked = True
                 else:
                     emit("chunk", {"text": buffer})
