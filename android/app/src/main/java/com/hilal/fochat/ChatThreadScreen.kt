@@ -329,7 +329,7 @@ fun ChatThreadScreen(
 }
 
 @Composable
-private fun ThreadTurn(
+internal fun ThreadTurn(
     message: ThreadMessage,
     isLast: Boolean = false,
     vote: Boolean? = null,
