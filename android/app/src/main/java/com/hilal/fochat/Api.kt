@@ -28,6 +28,18 @@ data class TaskCall(val url: String, val expiresInMinutes: Int)
 
 data class ChatReply(val answer: String, val conversationId: String, val latencyMs: Int)
 
+/** One conversation in this account's own history: a chat or a task. */
+data class ChatSummary(
+    val id: String,
+    val title: String,
+    val updatedAt: String,
+    val turnCount: Int,
+    val isTask: Boolean,
+)
+
+/** One turn as the server has it, with the vote that was recorded on it, if any. */
+data class StoredTurn(val role: String, val text: String, val vote: String)
+
 /** One frame of a streamed answer, exactly as the server sent it. */
 sealed class StreamEvent {
     /** A stage that is actually happening now: thinking, writing, saving. */
@@ -405,6 +417,52 @@ object Api {
         }
     }.flowOn(Dispatchers.IO)
 
+    // ------------------------------------------------------------------ history
+    // Everything here is this account's own conversations. The server decides whose they
+    // are from the token; no account id is ever sent from the app.
+
+    fun historyList(context: Context): ApiResult<List<ChatSummary>> = guard {
+        val json = getJson("/api/history", TokenStore.access(context))
+        val array = json.optJSONArray("conversations") ?: JSONArray()
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            ChatSummary(
+                id = item.optString("id"),
+                title = item.optString("title").ifBlank { "New chat" },
+                updatedAt = item.optString("updatedAt"),
+                turnCount = item.optInt("turnCount"),
+                isTask = false,
+            )
+        }.filter { it.id.isNotBlank() }
+    }
+
+    fun historyOpen(context: Context, conversationId: String): ApiResult<List<StoredTurn>> = guard {
+        val json = getJson("/api/history?id=" + java.net.URLEncoder.encode(conversationId, "UTF-8"), TokenStore.access(context))
+        val array = json.optJSONArray("turns") ?: JSONArray()
+        (0 until array.length()).map { index ->
+            val item = array.getJSONObject(index)
+            StoredTurn(
+                role = item.optString("role"),
+                text = item.optString("text"),
+                vote = item.optString("vote"),
+            )
+        }.filter { it.text.isNotBlank() }
+    }
+
+    fun renameConversation(context: Context, conversationId: String, title: String): ApiResult<String> = guard {
+        val json = authed(
+            context,
+            "/api/chat/rename",
+            JSONObject().put("id", conversationId).put("title", title),
+        )
+        json.optString("title")
+    }
+
+    fun deleteConversation(context: Context, conversationId: String): ApiResult<Boolean> = guard {
+        authed(context, "/api/chat/delete", JSONObject().put("id", conversationId))
+        true
+    }
+
     // ---------------------------------------------------------------- task tab
     // These talk to Fo through the proxy. Nothing here invents a task: the list and
     // the transcripts are his real Fo conversations.
@@ -490,6 +548,20 @@ object Api {
             progress = json.optString("progress"),
             conversationId = json.optString("conversationId"),
         )
+    }
+
+    fun taskRename(context: Context, conversationId: String, title: String): ApiResult<String> = guard {
+        val json = authed(
+            context,
+            "/api/task/rename",
+            JSONObject().put("conversationId", conversationId).put("title", title),
+        )
+        json.optString("title")
+    }
+
+    fun taskDelete(context: Context, conversationId: String): ApiResult<Boolean> = guard {
+        authed(context, "/api/task/delete", JSONObject().put("conversationId", conversationId))
+        true
     }
 
     /** Ask a running task to end at its next step. The server ends it cleanly and marks it stopped. */
