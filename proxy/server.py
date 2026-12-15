@@ -974,6 +974,7 @@ class Handler(BaseHTTPRequestHandler):
                             "createdAt": record.get("createdAt"),
                             "canary": record.get("canary"),
                             "task": is_fo_owner(account_id, record) or TASK_OPEN,
+                            "taskOwner": is_fo_owner(account_id, record),
                             "hasPassword": bool(record.get("passwordHash")),
                         },
                     )
