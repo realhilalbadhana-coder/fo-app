@@ -221,6 +221,8 @@ fun Composer(
     onMore: (() -> Unit)? = null,
     placeholder: String = "Ask Asterion",
     speakLabel: Boolean = false,
+    busy: Boolean = false,
+    onStop: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val tap = rememberTapHaptic()
@@ -253,7 +255,18 @@ fun Composer(
             IconButtonTint(AIcons.more, "More options", Light.ink, 22, onClick = onMore)
             Spacer(Modifier.width(2.dp))
         }
-        if (value.isBlank()) {
+        if (busy) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(CircleShape)
+                    .background(Light.accent)
+                    .pressable { tap(); onStop() },
+                contentAlignment = Alignment.Center,
+            ) {
+                AIcon(AIcons.stop, contentDescription = "Stop the answer", tint = Light.white, size = 22.dp)
+            }
+        } else if (value.isBlank()) {
             if (onVoice != null) {
                 IconButtonTint(AIcons.mic, "Voice input", Light.ink, 22, onClick = onVoice)
                 Spacer(Modifier.width(6.dp))
