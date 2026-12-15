@@ -38,6 +38,9 @@ fun DrawerPanel(
     onOpenChat: (String) -> Unit = {},
     onSettings: () -> Unit = {},
     onOpenSection: (String) -> Unit = {},
+    chats: List<ChatSummary> = emptyList(),
+    onOpenConversation: (ChatSummary) -> Unit = {},
+    chatsNote: String? = null,
 ) {
     Column(
         modifier = Modifier
@@ -64,6 +67,19 @@ fun DrawerPanel(
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
         ) {
+            if (chats.isNotEmpty()) {
+                Text("Chats", color = Light.inkSoft, fontSize = 19.sp)
+                Spacer(Modifier.height(4.dp))
+                chats.forEach { chat ->
+                    // Same icon for both kinds: the title says what it was, and the row
+                    // does not imply a state it cannot know.
+                    DrawerRow(icon = AIcons.notebook, label = chat.title) { onOpenConversation(chat) }
+                }
+                Spacer(Modifier.height(22.dp))
+            } else if (chatsNote != null) {
+                Text(chatsNote, color = Light.textSecondary, fontSize = 15.sp)
+                Spacer(Modifier.height(22.dp))
+            }
             DrawerRow(AIcons.library, "Library") { onOpenSection("library") }
             DrawerRow(AIcons.image, "Images") { onOpenSection("images") }
             DrawerRow(AIcons.clock, "Scheduled") { onOpenSection("scheduled") }
