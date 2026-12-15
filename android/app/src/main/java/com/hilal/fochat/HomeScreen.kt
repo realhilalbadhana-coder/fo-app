@@ -94,24 +94,29 @@ fun HomeScreen(
                         ),
                     ),
             ) {
-                Column(
+                androidx.compose.foundation.layout.BoxWithConstraints(
                     Modifier
                         .fillMaxSize()
                         // A keyboard takes the bottom of the screen; this is the same space
                         // the real keyboard inset takes on a device, for the preview.
                         .padding(bottom = if (keyboardUp) 300.dp else 0.dp),
                 ) {
+                val tight = maxHeight < 620.dp
+                Column(Modifier.fillMaxSize()) {
                     HomeHeader(
                         onMenu = { drawer = true },
                         onAvatar = { profile = true },
                         onNewChat = onStart,
                     )
-                    Spacer(Modifier.height(115.dp))
+                    Spacer(Modifier.height(if (tight) 16.dp else 115.dp))
                     AnimatedContent(
                         targetState = tab,
                         transitionSpec = {
-                            (fadeIn(tween(240)) + slideInVertically(animationSpec = tween(240)) { it / 18 }) togetherWith
-                                fadeOut(tween(160))
+                            (fadeIn(tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)) +
+                                slideInVertically(
+                                    animationSpec = tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                ) { it / 20 }) togetherWith
+                                fadeOut(tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
                         },
                         label = "mode",
                     ) { shownTab ->
@@ -133,7 +138,7 @@ fun HomeScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(125.dp))
+                    Spacer(Modifier.height(if (tight) 16.dp else 125.dp))
                     val rows = if (tab == 0) chatSuggestions else taskSuggestions
                     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                         rows.forEach { row ->
@@ -160,6 +165,7 @@ fun HomeScreen(
                         modifier = Modifier.padding(horizontal = 40.dp),
                     )
                     Spacer(Modifier.height(14.dp))
+                }
                 }
             }
         }
