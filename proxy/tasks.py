@@ -159,6 +159,38 @@ def start(store, account_id, message, conversation_id=None):
     return {"conversationId": cid, "status": "working", "progress": "Planning"}
 
 
+def rename(store, account_id, conversation_id, title):
+    """Give one of this account's task threads a name."""
+    cid = (conversation_id or "").strip()
+    name = " ".join((title or "").split())[:MAX_TITLE_CHARS]
+    if not cid:
+        raise TaskError("bad_request", "conversationId is required.")
+    if not name:
+        raise TaskError("empty_title", "Give the task a name.")
+    data, task = _bucket(store, account_id)
+    row = task["conversations"].get(cid)
+    if row is None:
+        raise TaskError("not_found", "That task is not on this account.")
+    row["title"] = name
+    _save(store, account_id, data)
+    return {"id": cid, "title": name}
+
+
+def delete(store, account_id, conversation_id):
+    """Remove one of this account's task threads and its transcript."""
+    cid = (conversation_id or "").strip()
+    if not cid:
+        raise TaskError("bad_request", "conversationId is required.")
+    data, task = _bucket(store, account_id)
+    if cid not in task["conversations"]:
+        raise TaskError("not_found", "That task is not on this account.")
+    task["conversations"].pop(cid, None)
+    order = task.get("order") or []
+    task["order"] = [x for x in order if x != cid]
+    _save(store, account_id, data)
+    return {"deleted": True, "id": cid}
+
+
 def stop(store, account_id, conversation_id):
     """Ask a running task to end at its next step boundary.
 
