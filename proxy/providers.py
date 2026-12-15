@@ -161,6 +161,83 @@ def _post(path, payload, key, timeout):
         return response.status, json.loads(response.read().decode("utf-8"))
 
 
+def stream_chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4,
+                timeout=None, start_index=None, model_id=None):
+    """Yield the answer as the model writes it.
+
+    Keys rotate only before the first piece arrives: once text has been handed to the
+    caller it cannot be taken back, so a failure mid-stream is raised rather than retried.
+    """
+    if len(RING) == 0:
+        raise ProviderError("Chat is not configured on this server yet.")
+    if model_id is None:
+        last = messages[-1].get("content") if messages else ""
+        model_id = resolve_model(model_key, last if isinstance(last, str) else "")
+    payload = {
+        "model": model_id,
+        "messages": messages,
+        "max_tokens": max_tokens,
+        "temperature": temperature,
+        "stream": True,
+    }
+    last_reason = "unknown"
+    for index in RING.order(start_index):
+        request = urllib.request.Request(
+            BASE_URL + "/chat/completions",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": "Bearer " + RING.key(index),
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream",
+            },
+            method="POST",
+        )
+        emitted = False
+        try:
+            with urllib.request.urlopen(request, timeout=timeout or TIMEOUT_SECONDS) as response:
+                for raw in response:
+                    line = raw.decode("utf-8", "ignore").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if not data or data == "[DONE]":
+                        continue
+                    try:
+                        obj = json.loads(data)
+                    except ValueError:
+                        continue
+                    choices = obj.get("choices") or []
+                    if not choices:
+                        continue
+                    piece = (choices[0].get("delta") or {}).get("content")
+                    if piece:
+                        emitted = True
+                        yield piece
+            RING.succeed(index)
+            return
+        except urllib.error.HTTPError as error:
+            last_reason = "http_%d" % error.code
+            if emitted:
+                raise ProviderError(reason=last_reason)
+            if error.code in RETRY_STATUSES:
+                RING.cool(index, last_reason)
+                continue
+            raise ProviderError(reason=last_reason)
+        except (urllib.error.URLError, TimeoutError, OSError):
+            last_reason = "timeout"
+            if emitted:
+                raise ProviderError(reason=last_reason)
+            RING.cool(index, last_reason)
+            continue
+        except ValueError:
+            last_reason = "bad_json"
+            if emitted:
+                raise ProviderError(reason=last_reason)
+            RING.cool(index, last_reason)
+            continue
+    raise ProviderError(reason=last_reason)
+
+
 def chat(messages, model_key=DEFAULT_MODEL, max_tokens=1024, temperature=0.4, timeout=None, start_index=None, model_id=None):
     """One completion with rotation. Returns (text, model_id, key_index).
 
