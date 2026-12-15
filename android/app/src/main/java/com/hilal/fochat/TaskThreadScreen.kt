@@ -224,11 +224,8 @@ fun TaskThreadState(
     var titleText by remember { mutableStateOf("Task") }
 
     fun finishWith(text: String, isError: Boolean, markStopped: Boolean) {
-        messages = messages + ThreadMessage(
-            fromUser = false,
-            text = if (markStopped) "$text\n\n(stopped)" else text,
-            isError = isError,
-        )
+        val body = if (markStopped && !text.contains("(stopped)")) "$text\n\n(stopped)" else text
+        messages = messages + ThreadMessage(fromUser = false, text = body, isError = isError)
         running = false
         stopping = false
         streamingText = ""
@@ -244,9 +241,10 @@ fun TaskThreadState(
                         val value = result.value
                         activity = value.progress
                         if (value.status != "working") {
-                            val text = value.reply.ifBlank {
-                                if (value.status == "stopped") "Stopped before it produced anything."
-                                else "The task ended without an answer."
+                            val text = when {
+                                value.status == "stopped" -> ThreadList.stoppedText(value.reply)
+                                value.reply.isNotBlank() -> value.reply
+                                else -> "The task ended without an answer."
                             }
                             finishWith(text, isError = value.status == "failed", markStopped = value.status == "stopped")
                             return@launch
@@ -335,11 +333,7 @@ fun TaskThreadState(
         onDraftChange = { draft = it },
         onSend = { send() },
         onStop = { stop() },
-        activityLine = when {
-            !running -> ""
-            activity.isBlank() -> "Working\u2026"
-            else -> activity + "\u2026"
-        },
+        activityLine = if (running) ThreadList.activityLine(activity) else "",
         onBack = onExit,
         onNewTask = {
             if (!running) {
