@@ -8,6 +8,10 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.URL
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 
 sealed class ApiResult<out T> {
     data class Ok<T>(val value: T) : ApiResult<T>()
@@ -23,6 +27,44 @@ data class TaskReply(val status: String, val reply: String, val progress: String
 data class TaskCall(val url: String, val expiresInMinutes: Int)
 
 data class ChatReply(val answer: String, val conversationId: String, val latencyMs: Int)
+
+/** One frame of a streamed answer, exactly as the server sent it. */
+sealed class StreamEvent {
+    /** A stage that is actually happening now: thinking, writing, saving. */
+    data class Stage(val stage: String) : StreamEvent()
+
+    /** A piece of the answer that has already passed the server's checks. */
+    data class Chunk(val text: String) : StreamEvent()
+
+    /** The server pulled the answer back and replaced it; this is what to show instead. */
+    data class Replace(val text: String) : StreamEvent()
+
+    /** The turn finished and is saved on the server. */
+    data class Done(val answer: String, val conversationId: String, val latencyMs: Int) : StreamEvent()
+
+    data class Failed(val message: String, val signedOut: Boolean = false) : StreamEvent()
+}
+
+/** Lets the stop button close the connection, which is what stops the model upstream. */
+class ChatStreamHandle {
+    @Volatile var cancelled: Boolean = false
+        private set
+    @Volatile private var connection: HttpURLConnection? = null
+
+    fun attach(value: HttpURLConnection) {
+        connection = value
+        if (cancelled) runCatching { value.disconnect() }
+    }
+
+    fun detach() {
+        connection = null
+    }
+
+    fun cancel() {
+        cancelled = true
+        runCatching { connection?.disconnect() }
+    }
+}
 
 data class SignupResult(val accountId: String, val recoveryCode: String)
 
@@ -232,6 +274,126 @@ object Api {
             ChatReply(answer, first.optString("conversationId"), first.optInt("latencyMs")),
         )
     }
+
+    /**
+     * One turn, read as the server writes it. Emits only what the server actually sent:
+     * a stage that is happening, pieces that already passed the checks, then done.
+     * Cancelling the handle closes the socket, and the server stops the model.
+     */
+    fun chatStream(
+        context: Context,
+        message: String,
+        conversationId: String?,
+        model: String = "auto",
+        image: String? = null,
+        handle: ChatStreamHandle = ChatStreamHandle(),
+    ): Flow<StreamEvent> = flow {
+        var token = TokenStore.access(context)
+        if (token.isNullOrBlank()) {
+            emit(StreamEvent.Failed("You are signed out. Sign in again.", signedOut = true))
+            return@flow
+        }
+        val body = JSONObject().put("message", message).put("model", model)
+        if (conversationId != null) body.put("conversationId", conversationId)
+        if (image != null) body.put("image", image)
+        val payload = body.toString().toByteArray(Charsets.UTF_8)
+
+        fun open(access: String): HttpURLConnection =
+            (URL("$baseUrl/api/chat/stream").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15_000
+                readTimeout = 120_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                setRequestProperty("Accept", "text/event-stream")
+                setRequestProperty("Authorization", "Bearer $access")
+            }
+
+        var connection = open(token)
+        handle.attach(connection)
+        try {
+            connection.outputStream.use { it.write(payload) }
+            var code = connection.responseCode
+            if (code == 401 && refresh(context)) {
+                connection.disconnect()
+                token = TokenStore.access(context)
+                if (token.isNullOrBlank()) {
+                    emit(StreamEvent.Failed("You are signed out. Sign in again.", signedOut = true))
+                    return@flow
+                }
+                connection = open(token)
+                handle.attach(connection)
+                connection.outputStream.use { it.write(payload) }
+                code = connection.responseCode
+            }
+            if (code !in 200..299) {
+                val text = (connection.errorStream ?: connection.inputStream)
+                    .bufferedReader().use(BufferedReader::readText)
+                emit(StreamEvent.Failed(errorMessage(code, text), signedOut = code == 401))
+                return@flow
+            }
+            val reader = connection.inputStream.bufferedReader()
+            var event = ""
+            val data = StringBuilder()
+            var finished = false
+            while (!handle.cancelled) {
+                val line = reader.readLine() ?: break
+                when {
+                    line.startsWith("event:") -> event = line.removePrefix("event:").trim()
+                    line.startsWith("data:") -> {
+                        if (data.isNotEmpty()) data.append('\n')
+                        data.append(line.removePrefix("data:").trim())
+                    }
+                    line.isBlank() -> {
+                        val frame = runCatching { JSONObject(data.toString()) }.getOrNull()
+                        if (event.isNotEmpty() && frame != null) {
+                            when (event) {
+                                "stage" -> emit(StreamEvent.Stage(frame.optString("stage")))
+                                "chunk" -> emit(StreamEvent.Chunk(frame.optString("text")))
+                                "replace" -> emit(StreamEvent.Replace(frame.optString("text")))
+                                "error" -> emit(
+                                    StreamEvent.Failed(
+                                        frame.optString("message").ifBlank { "The model did not answer. Try again." },
+                                    ),
+                                )
+                                "done" -> {
+                                    emit(
+                                        StreamEvent.Done(
+                                            answer = frame.optString("answer"),
+                                            conversationId = frame.optString("conversationId"),
+                                            latencyMs = frame.optInt("latencyMs"),
+                                        ),
+                                    )
+                                    finished = true
+                                }
+                            }
+                        }
+                        event = ""
+                        data.setLength(0)
+                    }
+                }
+                if (finished) break
+            }
+            if (!finished && !handle.cancelled) {
+                emit(StreamEvent.Failed("The answer stopped early. Try again."))
+            }
+        } catch (e: SocketTimeoutException) {
+            if (!handle.cancelled) {
+                emit(StreamEvent.Failed("The server took too long to answer. Check your connection and try again."))
+            }
+        } catch (e: IOException) {
+            if (!handle.cancelled) {
+                emit(
+                    StreamEvent.Failed(
+                        "Can't reach the server. Check your internet connection and try again (${e.javaClass.simpleName}).",
+                    ),
+                )
+            }
+        } finally {
+            handle.detach()
+            runCatching { connection.disconnect() }
+        }
+    }.flowOn(Dispatchers.IO)
 
     // ---------------------------------------------------------------- task tab
     // These talk to Fo through the proxy. Nothing here invents a task: the list and
