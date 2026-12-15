@@ -174,8 +174,10 @@ fun HomeScreen(
                     ChatSummary(id = it.id, title = it.title, updatedAt = it.startedAt, turnCount = 0, isTask = true)
                 }
             }
-            merged.sortByDescending { it.updatedAt }
-            drawerChats = merged.take(12)
+            drawerChats = ThreadList.merge(
+                merged.filter { !it.isTask },
+                merged.filter { it.isTask },
+            )
         }
 
         if (drawer) {
