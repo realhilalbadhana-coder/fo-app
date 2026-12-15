@@ -946,6 +946,22 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/recover":
                 self._recover(started)
                 return
+            if path == "/api/admin/migrate-store":
+                expected = os.environ.get("MIGRATE_TOKEN", "").strip()
+                given = str(self.headers.get("X-Migrate-Token") or "").strip()
+                if not expected or given != expected:
+                    self._error(403, "forbidden", "No.")
+                    self._log("POST", path, 403, started)
+                    return
+                old_url = os.environ.get("OLD_REDIS_URL", "").strip()
+                if not old_url:
+                    self._error(400, "no_source", "OLD_REDIS_URL is not set.")
+                    return
+                body = self._read_json()
+                result = STORE.copy_from(old_url, apply=bool(body.get("apply")))
+                self._send(200, result)
+                self._log("POST", path, 200, started)
+                return
             if path == "/api/task/conversations":
                 account_id, _record = self._require_owner()
                 if not account_id:
