@@ -47,6 +47,7 @@ object AIcons {
     @DrawableRes val filter = R.drawable.ic_a_filter
     @DrawableRes val back = R.drawable.ic_a_back
     @DrawableRes val arrowUp = R.drawable.ic_a_arrow_up
+    @DrawableRes val stop = R.drawable.ic_a_stop
     @DrawableRes val retry = R.drawable.ic_a_retry
     @DrawableRes val tick = R.drawable.ic_a_tick
     @DrawableRes val lineFace = R.drawable.ic_line_face
