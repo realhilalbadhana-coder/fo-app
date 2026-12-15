@@ -92,6 +92,8 @@ private fun App() {
     var taskEnabled by remember { mutableStateOf(false) }
     var taskOwner by remember { mutableStateOf(false) }
     var inTask by remember { mutableStateOf(false) }
+    var openChatId by remember { mutableStateOf<String?>(null) }
+    var openTaskId by remember { mutableStateOf<String?>(null) }
     var pendingTask by remember { mutableStateOf<String?>(null) }
     var hasPassword by remember { mutableStateOf(true) }
     var voiceOnEntry by remember { mutableStateOf(false) }
@@ -147,6 +149,15 @@ private fun App() {
             HomeScreen(
                 onStart = { inChat = true },
                 onOpenChat = { inChat = true },
+                onOpenConversation = { chat ->
+                    if (chat.isTask) {
+                        openTaskId = chat.id
+                        inTask = true
+                    } else {
+                        openChatId = chat.id
+                        inChat = true
+                    }
+                },
                 onSignedOut = { signedIn = false; inChat = false },
                 taskEnabled = taskEnabled,
                 hasPassword = hasPassword,
@@ -165,8 +176,12 @@ private fun App() {
             initialMessage = pendingTask,
             onInitialHandled = { pendingTask = null },
             onExit = { inTask = false },
+            openConversationId = openTaskId,
+            onOpened = { openTaskId = null },
         )
         signedIn -> ChatSession(
+            openConversationId = openChatId,
+            onOpened = { openChatId = null },
             onExit = { inChat = false },
             onSignedOut = { signedIn = false; inChat = false },
             startVoice = voiceOnEntry,
