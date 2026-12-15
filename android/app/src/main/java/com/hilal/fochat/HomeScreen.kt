@@ -17,11 +17,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -39,6 +43,7 @@ import androidx.compose.ui.unit.sp
 fun HomeScreen(
     onStart: () -> Unit = {},
     onOpenChat: (String) -> Unit = {},
+    onOpenConversation: (ChatSummary) -> Unit = {},
     onSignedOut: () -> Unit = {},
     taskEnabled: Boolean = false,
     hasPassword: Boolean = true,
@@ -52,6 +57,7 @@ fun HomeScreen(
     startDraft: String = "",
     keyboardUp: Boolean = false,
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var draft by remember { mutableStateOf(startDraft) }
     val firstName = greetingName
     var tab by remember { mutableStateOf(initialTab) }
@@ -61,6 +67,7 @@ fun HomeScreen(
     var profile by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(startWithPicker) }
     var more by remember { mutableStateOf(false) }
+    var drawerChats by remember { mutableStateOf<List<ChatSummary>>(emptyList()) }
 
     Box(Modifier.fillMaxSize()) {
         run {
@@ -156,6 +163,21 @@ fun HomeScreen(
             }
         }
 
+        LaunchedEffect(drawer) {
+            if (!drawer) return@LaunchedEffect
+            val chats = withContext(Dispatchers.IO) { Api.historyList(context) }
+            val tasks = withContext(Dispatchers.IO) { Api.taskConversations(context) }
+            val merged = mutableListOf<ChatSummary>()
+            if (chats is ApiResult.Ok) merged += chats.value
+            if (tasks is ApiResult.Ok) {
+                merged += tasks.value.map {
+                    ChatSummary(id = it.id, title = it.title, updatedAt = it.startedAt, turnCount = 0, isTask = true)
+                }
+            }
+            merged.sortByDescending { it.updatedAt }
+            drawerChats = merged.take(12)
+        }
+
         if (drawer) {
             Box(
                 Modifier
@@ -164,6 +186,12 @@ fun HomeScreen(
                     .clickable { drawer = false },
             )
             DrawerPanel(
+                chats = drawerChats,
+                onOpenConversation = {
+                    drawer = false
+                    onOpenConversation(it)
+                },
+                chatsNote = if (drawerChats.isEmpty()) "Your chats and tasks will appear here." else null,
                 onClose = { drawer = false },
                 onOpenChat = {
                     drawer = false
