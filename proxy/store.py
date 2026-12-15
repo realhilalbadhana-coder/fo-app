@@ -118,7 +118,11 @@ class Store:
         account_id = self._get(self._phone_key(phone))
         if not account_id:
             return None, None
-        return account_id, self.account(account_id)
+        record = self.account(account_id)
+        if not record:
+            self._delete(self._phone_key(phone))
+            return None, None
+        return account_id, record
 
     def _email_key(self, email):
         return "%s:email:%s" % (PREFIX, email)
@@ -127,7 +131,12 @@ class Store:
         account_id = self._get(self._email_key(email))
         if not account_id:
             return None, None
-        return account_id, self.account(account_id)
+        record = self.account(account_id)
+        if not record:
+            # The row is gone but the address still pointed at it: drop the stale claim.
+            self._delete(self._email_key(email))
+            return None, None
+        return account_id, record
 
     def copy_from(self, old_url, apply=False):
         """Copy every key this app owns from an older Redis into this one.
@@ -221,6 +230,7 @@ class Store:
             return None, None
         record = self.account(account_id)
         if not record:
+            self._delete(self._github_key(github_id))
             return None, None
         return account_id, record
 
@@ -260,6 +270,7 @@ class Store:
             return None, None
         record = self.account(account_id)
         if not record:
+            self._delete(self._google_key(google_id))
             return None, None
         return account_id, record
 
@@ -454,6 +465,21 @@ class Store:
         self._delete(self._refresh_key(account_id))
         if phone:
             self._delete(self._phone_key(phone))
+        # Release the addresses and provider ids this account held, but only the ones
+        # that still point at it: never steal a claim another account now owns.
+        for email in (record.get("email"), record.get("googleEmail")):
+            if email:
+                key = self._email_key(str(email).strip().lower())
+                if self._get(key) == account_id:
+                    self._delete(key)
+        for key_name, value in (
+            ("_google_key", record.get("googleId")),
+            ("_github_key", record.get("githubId")),
+        ):
+            if value:
+                key = getattr(self, key_name)(value)
+                if self._get(key) == account_id:
+                    self._delete(key)
         return {"deleted": True, "guardHashesRemoved": removed_hashes, "hadData": bool(record)}
 
     def guard_hit(self, answer, allowed_words):
