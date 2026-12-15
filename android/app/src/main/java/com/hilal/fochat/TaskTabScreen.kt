@@ -52,6 +52,10 @@ import kotlinx.coroutines.withContext
 fun TaskTabScreen(
     onStart: () -> Unit = {},
     onSelect: (Int) -> Unit = {},
+    owner: Boolean = true,
+    initialMessage: String? = null,
+    onInitialHandled: () -> Unit = {},
+    onExit: () -> Unit = {},
     preview: Boolean = false,
     previewConversations: List<TaskConversation> = emptyList(),
     previewConfirm: Boolean = false,
@@ -115,6 +119,15 @@ fun TaskTabScreen(
         }
     }
 
+    // A task typed on the home screen arrives here and asks for confirmation first.
+    LaunchedEffect(initialMessage) {
+        if (!initialMessage.isNullOrBlank() && !sending) {
+            draft = initialMessage
+            onInitialHandled()
+            confirming = true
+        }
+    }
+
     // Reattach on open: if a task was left running, ask Fo where it got to.
     LaunchedEffect(Unit) {
         if (preview) return@LaunchedEffect
@@ -145,7 +158,7 @@ fun TaskTabScreen(
     LightPage {
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
-                TopBar(modelName = "Fo")
+                TopBar(modelName = if (owner) "Fo" else "Task", onMenu = onExit)
                 Column(
                     Modifier
                         .weight(1f)
@@ -160,7 +173,11 @@ fun TaskTabScreen(
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
                     )
                     Text(
-                        "Tell Fo what to do. Fo works on the Wajo account connected to this app, so it can send email, change your calendar, place calls and make purchases.",
+                        if (owner) {
+                            "Tell Fo what to do. Fo works on the Wajo account connected to this app, so it can send email, change your calendar, place calls and make purchases."
+                        } else {
+                            "Tell it what to do. It plans, drafts and remembers what you tell the app. It cannot send email or touch your calendar."
+                        },
                         color = Light.inkSoft,
                         fontSize = 15.sp,
                         lineHeight = 21.sp,
@@ -179,7 +196,7 @@ fun TaskTabScreen(
                             .padding(horizontal = 20.dp, vertical = 18.dp),
                     ) {
                         if (draft.isEmpty()) {
-                            Text("Tell Fo what to do", color = Light.inkSoft, fontSize = 17.sp)
+                            Text(if (owner) "Tell Fo what to do" else "Describe the task", color = Light.inkSoft, fontSize = 17.sp)
                         }
                         BasicTextField(
                             value = draft,
@@ -202,7 +219,7 @@ fun TaskTabScreen(
                                     .padding(horizontal = 18.dp, vertical = 10.dp),
                             ) {
                                 Text(
-                                    if (sending) "Working…" else "Send to Fo",
+                                    if (sending) "Working…" else if (owner) "Send to Fo" else "Start",
                                     color = if (draft.isBlank() || sending) Light.inkSoft else Light.white,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.Medium,
@@ -236,6 +253,7 @@ fun TaskTabScreen(
                         Text(it, color = Light.danger, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp))
                     }
 
+                    if (owner) {
                     Spacer(Modifier.height(14.dp))
                     Row(
                         modifier = Modifier
@@ -275,10 +293,11 @@ fun TaskTabScreen(
                             }
                         }
                     }
+                    }
 
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "Recent with Fo",
+                        if (owner) "Recent with Fo" else "Your tasks",
                         color = Light.textSecondary,
                         fontSize = 13.sp,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp),
@@ -298,7 +317,8 @@ fun TaskTabScreen(
                             modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
                         )
                         list.isEmpty() -> Text(
-                            "No conversations with Fo yet. Your first task will show up here.",
+                            if (owner) "No conversations with Fo yet. Your first task will show up here."
+                            else "No tasks yet. Your first one will show up here.",
                             color = Light.textSecondary,
                             fontSize = 14.sp,
                             lineHeight = 20.sp,
@@ -334,7 +354,7 @@ fun TaskTabScreen(
                     }
                     Spacer(Modifier.height(24.dp))
                 }
-                Segmented(activeIndex = 1, onSelect = onSelect)
+                Segmented(activeIndex = 1, onSelect = { if (it == 0) onExit() else onSelect(it) })
                 Spacer(Modifier.height(18.dp))
             }
 
