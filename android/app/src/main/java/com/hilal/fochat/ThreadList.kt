@@ -17,7 +17,11 @@ object ThreadList {
     fun merge(chats: List<ChatSummary>, tasks: List<ChatSummary>, limit: Int = LIMIT): List<ChatSummary> {
         val all = chats + tasks
         return all
-            .sortedWith(compareByDescending<ChatSummary> { it.updatedAt }.thenBy { it.isTask })
+            .sortedWith(
+                compareByDescending<ChatSummary> { it.pinned }
+                    .thenByDescending { it.updatedAt }
+                    .thenBy { it.isTask },
+            )
             .take(limit)
     }
 
