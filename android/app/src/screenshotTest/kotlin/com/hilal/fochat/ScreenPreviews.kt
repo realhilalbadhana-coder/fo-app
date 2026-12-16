@@ -4,7 +4,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
@@ -425,6 +428,64 @@ fun HomeRefKeyboard() {
 @Composable
 fun HomeRefTask() {
     HomeScreen(taskEnabled = true, greetingName = "Hilal", initialTab = 1)
+}
+
+/** A frame with the system bars marked, so a render can show the content clearing them. */
+@Composable
+private fun WithBars(statusDp: Int = 24, navDp: Int = 48, content: @Composable () -> Unit) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        content()
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .fillMaxWidth()
+                .height(statusDp.dp)
+                .align(Alignment.TopCenter)
+                .background(Color(0x33000000)),
+        )
+        androidx.compose.foundation.layout.Box(
+            Modifier
+                .fillMaxWidth()
+                .height(navDp.dp)
+                .align(Alignment.BottomCenter)
+                .background(Color(0x33000000)),
+        )
+    }
+}
+
+@Preview(name = "insets-chat", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun InsetsChat() {
+    WithBars {
+        HomeScreen(
+            taskEnabled = true,
+            greetingName = "Hilal",
+            simulatedInsets = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = 48.dp),
+        )
+    }
+}
+
+@Preview(name = "insets-task", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun InsetsTask() {
+    WithBars {
+        HomeScreen(
+            taskEnabled = true,
+            greetingName = "Hilal",
+            initialTab = 1,
+            simulatedInsets = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = 48.dp),
+        )
+    }
+}
+
+@Preview(name = "insets-thread", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun InsetsThread() {
+    WithBars {
+        ChatThreadScreen(
+            onAttach = {},
+            simulatedInsets = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = 48.dp),
+        )
+    }
 }
 
 @Preview(name = "settings-owner", widthDp = 393, heightDp = 852, showBackground = true)
