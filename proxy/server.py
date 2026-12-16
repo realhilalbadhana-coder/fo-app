@@ -49,7 +49,7 @@ WAJO_MCP_URL = os.environ.get("WAJO_MCP_URL", "https://mcp.api.wajo.ai/fo")
 WAJO_API_KEY = os.environ.get("WAJO_API_KEY", "").strip()
 PORT = int(os.environ.get("PORT", "8080"))
 CHAT_DEADLINE_S = float(os.environ.get("CHAT_DEADLINE_SECONDS", "75"))
-CHAT_ENGINE = os.environ.get("CHAT_ENGINE", "fo").strip().lower()
+CHAT_ENGINE = os.environ.get("CHAT_ENGINE", "nvidia").strip().lower()
 MAX_ANSWER_TOKENS = int(os.environ.get("MAX_ANSWER_TOKENS", "1400"))
 POLL_WAIT_S = 30
 MAX_MESSAGE_CHARS = 8000
@@ -2293,6 +2293,7 @@ class Handler(BaseHTTPRequestHandler):
                 "title": conv.get("title") or "New chat",
                 "turns": conv.get("turns") or [],
                 "updatedAt": conv.get("updatedAt") or "",
+                "pinned": bool(conv.get("pinned")),
             })
             self._log("GET", "/api/history", 200, started)
             return
