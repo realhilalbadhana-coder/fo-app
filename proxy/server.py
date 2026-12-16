@@ -69,6 +69,17 @@ def is_fo_owner(account_id, record):
 
 # Only an explicit opt-in opens local Task to other accounts. The owner path stays separate.
 TASK_OPEN = os.environ.get("TASK_OPEN", "0").strip() == "1"
+_pilot_ids = tuple(value.strip() for value in os.environ.get("TASK_PILOT_ACCOUNT_IDS", "").split(",") if value.strip())
+TASK_PILOT_ACCOUNTS = frozenset(_pilot_ids) if (
+    len(_pilot_ids) == len(set(_pilot_ids)) == 2
+    and all(re.fullmatch(r"acct_[a-f0-9]{24}", value) for value in _pilot_ids)
+    and not set(_pilot_ids).intersection(FO_OWNER_ACCOUNTS)
+) else frozenset()
+
+
+def local_task_enabled(account_id):
+    """The rollout decision used by both the UI capability response and the Task API."""
+    return bool(account_id and (TASK_OPEN or account_id in TASK_PILOT_ACCOUNTS))
 
 STARTED_AT = time.time()
 
@@ -913,7 +924,7 @@ class Handler(BaseHTTPRequestHandler):
             return True
         if is_fo_owner(account_id, record):
             return False
-        if not TASK_OPEN:
+        if not local_task_enabled(account_id):
             self._error(404, "not_found", "No such endpoint.")
             self._log("POST", path, 404, started)
             return True
@@ -993,7 +1004,8 @@ class Handler(BaseHTTPRequestHandler):
                         "keysHealthyNote": (providers.health()["keysHealthyNote"] if providers is not None else ""),
                         "memoryBackend": STORE.backend,
                         "protectedTerms": len(PROTECTED_TERMS),
-                        "taskRoutes": "per-account" if TASK_OPEN else "owner-only",
+                        "taskRoutes": ("per-account" if TASK_OPEN else
+                                       "limited-pilot" if TASK_PILOT_ACCOUNTS else "owner-only"),
                         "wajoProbe": dict(WAJO_PROBE),
                         "foOwnerConfigured": len(FO_OWNER_ACCOUNTS) == 1,
                         "githubOAuth": bool(GITHUB_CLIENT_ID),
@@ -1038,7 +1050,7 @@ class Handler(BaseHTTPRequestHandler):
                             "email": _mask_email(record.get("email")),
                             "createdAt": record.get("createdAt"),
                             "canary": _canary_account_status(record),
-                            "task": is_fo_owner(account_id, record) or TASK_OPEN,
+                            "task": is_fo_owner(account_id, record) or local_task_enabled(account_id),
                             "taskOwner": is_fo_owner(account_id, record),
                             "hasPassword": bool(record.get("passwordHash")),
                         },
