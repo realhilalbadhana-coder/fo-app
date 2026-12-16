@@ -8,6 +8,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
@@ -124,6 +127,8 @@ fun ChatThreadScreen(
     onBack: () -> Unit = {},
     showJump: Boolean = false,
     keyboardInset: Dp = 0.dp,
+    simulatedInsets: androidx.compose.foundation.layout.PaddingValues =
+        androidx.compose.foundation.layout.PaddingValues(0.dp),
     startVoice: Boolean = false,
     onVoiceHandled: () -> Unit = {},
     onAttach: (() -> Unit)? = null,
@@ -190,6 +195,8 @@ fun ChatThreadScreen(
             Column(
                 Modifier
                     .fillMaxSize()
+                    .windowInsetsPadding(WindowInsets.systemBars)
+                    .padding(simulatedInsets)
                     .imePadding(),
             ) {
                 if (messages.isEmpty() && !thinking) {
@@ -346,12 +353,14 @@ fun ChatThreadScreen(
                 }
                 Spacer(Modifier.height(22.dp))
             }
-            ThreadTopBar(
-                onBack = onBack,
-                onModel = { picker = true },
-                onNewChat = onNewChat,
-                onMore = { topMenu = true },
-            )
+            Box(Modifier.padding(top = simulatedInsets.calculateTopPadding())) {
+                ThreadTopBar(
+                    onBack = onBack,
+                    onModel = { picker = true },
+                    onNewChat = onNewChat,
+                    onMore = { topMenu = true },
+                )
+            }
             Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 52.dp)) {
                 DropdownMenu(expanded = topMenu, onDismissRequest = { topMenu = false }) {
                     DropdownMenuItem(
