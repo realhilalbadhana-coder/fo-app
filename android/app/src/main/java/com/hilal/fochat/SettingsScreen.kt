@@ -62,7 +62,17 @@ fun SettingsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val email = remember { emailOverride ?: runCatching { TokenStore.email(context) }.getOrNull().orEmpty() }
-    val accountId = remember { accountIdOverride ?: runCatching { TokenStore.accountId(context) }.getOrNull().orEmpty() }
+    var accountId by remember { mutableStateOf(accountIdOverride ?: runCatching { TokenStore.accountId(context) }.getOrNull().orEmpty()) }
+    // Ask the server for the real id every time Settings opens, so it shows even when the
+    // stored copy is missing, and never relies on a value from an earlier session.
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (accountIdOverride != null) return@LaunchedEffect
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Api.taskAllowed(context) }
+        if (result is ApiResult.Ok && result.value.accountId.isNotBlank()) {
+            accountId = result.value.accountId
+            TokenStore.setAccountId(context, result.value.accountId)
+        }
+    }
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val version = BuildConfig.VERSION_NAME
 
