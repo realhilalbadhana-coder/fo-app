@@ -82,25 +82,26 @@ STARTED_AT = time.time()
 
 # A read-only check that Wajo answers with this server's key: one list_agents call, no
 # writes, no user data beyond a count. It is what /api/health reports as wajoProbe.
-WAJO_PROBE = {"ok": None, "agents": None, "at": "", "error": ""}
+WAJO_PROBE = {"ok": None, "conversations": None, "at": "", "error": ""}
 
 
 def _wajo_probe():
     global WAJO_PROBE
     if not WAJO_API_KEY:
-        WAJO_PROBE = {"ok": False, "agents": None, "at": "", "error": "no_key"}
+        WAJO_PROBE = {"ok": False, "conversations": None, "at": "", "error": "no_key"}
         return
     try:
-        data = fo_tool("list_agents", {}, timeout=25)
-        agents = data.get("agents") if isinstance(data, dict) else None
+        # The Fo endpoint exposes Fo's own tools; listing his conversations is read-only.
+        rows = fo_conversations()
         WAJO_PROBE = {
             "ok": True,
-            "agents": len(agents) if isinstance(agents, list) else None,
+            "conversations": len(rows),
             "at": _now_iso(),
             "error": "",
         }
     except Exception as exc:
-        WAJO_PROBE = {"ok": False, "agents": None, "at": _now_iso(), "error": type(exc).__name__}
+        message = str(getattr(exc, "message", "") or type(exc).__name__)[:120]
+        WAJO_PROBE = {"ok": False, "conversations": None, "at": _now_iso(), "error": message}
 STORE = Store()
 
 
