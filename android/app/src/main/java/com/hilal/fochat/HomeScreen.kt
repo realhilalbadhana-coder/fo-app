@@ -67,6 +67,10 @@ fun HomeScreen(
     keyboardUp: Boolean = false,
     keyboardInset: androidx.compose.ui.unit.Dp = 300.dp,
     startFocused: Boolean = false,
+    // Previews only: the harness reports no system insets, so a preview passes the status and
+    // navigation bar heights here to show the content clearing them. Zero on a device.
+    simulatedInsets: androidx.compose.foundation.layout.PaddingValues =
+        androidx.compose.foundation.layout.PaddingValues(0.dp),
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var draft by remember { mutableStateOf(startDraft) }
@@ -109,6 +113,7 @@ fun HomeScreen(
                         // The gradient runs behind the system bars; the content keeps clear of
                         // them, so nothing sits under the status bar or the navigation bar.
                         .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(simulatedInsets)
                         // A keyboard takes the bottom of the screen; this is the same space
                         // the real keyboard inset takes on a device, for the preview.
                         .padding(bottom = if (keyboardUp) keyboardInset else 0.dp),
@@ -346,7 +351,7 @@ private fun HomeHeader(onMenu: () -> Unit, onAvatar: () -> Unit, onNewChat: () -
             RefIcon(RefIcons.chevronDown, null, tint = Light.refPlaceholder, size = 18.dp)
         }
         Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
-            RefPencilDashed(onClick = onNewChat)
+            RefComposeMark(onClick = onNewChat)
             Spacer(Modifier.width(6.dp))
             Box(
                 modifier = Modifier
