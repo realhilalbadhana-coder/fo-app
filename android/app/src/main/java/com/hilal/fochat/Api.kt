@@ -35,7 +35,11 @@ data class ChatSummary(
     val updatedAt: String,
     val turnCount: Int,
     val isTask: Boolean,
+    val pinned: Boolean = false,
 )
+
+/** A conversation as it opens: its turns and whether it is pinned. */
+data class OpenedConversation(val turns: List<StoredTurn>, val pinned: Boolean)
 
 /** One turn as the server has it, with the vote that was recorded on it, if any. */
 data class StoredTurn(val role: String, val text: String, val vote: String)
@@ -432,14 +436,15 @@ object Api {
                 updatedAt = item.optString("updatedAt"),
                 turnCount = item.optInt("turnCount"),
                 isTask = false,
+                pinned = item.optBoolean("pinned"),
             )
         }.filter { it.id.isNotBlank() }
     }
 
-    fun historyOpen(context: Context, conversationId: String): ApiResult<List<StoredTurn>> = guard {
+    fun historyOpen(context: Context, conversationId: String): ApiResult<OpenedConversation> = guard {
         val json = getJson("/api/history?id=" + java.net.URLEncoder.encode(conversationId, "UTF-8"), TokenStore.access(context))
         val array = json.optJSONArray("turns") ?: JSONArray()
-        (0 until array.length()).map { index ->
+        val turns = (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
             StoredTurn(
                 role = item.optString("role"),
@@ -447,6 +452,7 @@ object Api {
                 vote = item.optString("vote"),
             )
         }.filter { it.text.isNotBlank() }
+        OpenedConversation(turns = turns, pinned = json.optBoolean("pinned"))
     }
 
     fun renameConversation(context: Context, conversationId: String, title: String): ApiResult<String> = guard {
@@ -456,6 +462,15 @@ object Api {
             JSONObject().put("id", conversationId).put("title", title),
         )
         json.optString("title")
+    }
+
+    fun pinConversation(context: Context, conversationId: String, pinned: Boolean): ApiResult<Boolean> = guard {
+        val json = authed(
+            context,
+            "/api/chat/pin",
+            JSONObject().put("id", conversationId).put("pinned", pinned),
+        )
+        json.optBoolean("pinned")
     }
 
     fun deleteConversation(context: Context, conversationId: String): ApiResult<Boolean> = guard {
