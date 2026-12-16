@@ -111,6 +111,21 @@ def main():
                       "ZEBRAFINCH" in json.dumps(first_again).upper() and "sea" not in json.dumps(first_again).lower(),
                       first_again)
 
+        # 4b. pinning: the pinned conversation sorts first even though it is the older one
+        status, pinned = call("/api/chat/pin", {"id": conv_a, "pinned": True}, token=token_a)
+        status2, listed_pin = call("/api/history", token=token_a)
+        first = (listed_pin.get("conversations") or [{}])[0]
+        good &= check("pinning answers with the new state", status == 200 and pinned.get("pinned") is True, pinned)
+        good &= check("a pinned conversation sorts to the top", first.get("id") == conv_a and first.get("pinned") is True, listed_pin)
+        status, opened_pin = call("/api/history?id=" + conv_a, token=token_a)
+        good &= check("opening it reports the pin", opened_pin.get("pinned") is True, opened_pin.get("pinned"))
+        status, pinned_b = call("/api/chat/pin", {"id": conv_a, "pinned": True}, token=token_b)
+        good &= check("/api/chat/pin on another account's id answers 404", status == 404, (status, pinned_b))
+        call("/api/chat/pin", {"id": conv_a, "pinned": False}, token=token_a)
+        status2, listed_unpin = call("/api/history", token=token_a)
+        good &= check("unpinning puts it back in time order",
+                      (listed_unpin.get("conversations") or [{}])[0].get("id") == conv_a2, listed_unpin)
+
         # 5. search inside this account only
         status, found = call("/api/history?q=zebrafinch", token=token_a)
         good &= check("search finds it in its own account", len(found.get("results", [])) == 1, found)
