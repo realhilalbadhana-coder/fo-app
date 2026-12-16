@@ -402,6 +402,31 @@ fun HomeKeyboard393() {
     HomeScreen(taskEnabled = true, greetingName = "Hilal", startDraft = "Draft a reply to my landlord", keyboardUp = true)
 }
 
+@Preview(name = "home-ref-idle", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun HomeRefIdle() {
+    HomeScreen(taskEnabled = true, greetingName = "Hilal")
+}
+
+@Preview(name = "home-ref-keyboard", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun HomeRefKeyboard() {
+    // His screen is 360x800dp and his keyboard takes the bottom 340dp of it.
+    HomeScreen(
+        taskEnabled = true,
+        greetingName = "Hilal",
+        keyboardUp = true,
+        keyboardInset = 340.dp,
+        startFocused = true,
+    )
+}
+
+@Preview(name = "home-ref-task", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun HomeRefTask() {
+    HomeScreen(taskEnabled = true, greetingName = "Hilal", initialTab = 1)
+}
+
 @Preview(name = "settings-owner", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun SettingsOwner393() {
