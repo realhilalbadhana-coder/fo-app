@@ -485,13 +485,18 @@ def _conversation_summary(conv):
         "createdAt": conv.get("createdAt") or "",
         "updatedAt": conv.get("updatedAt") or "",
         "turnCount": len(conv.get("turns") or []),
+        "pinned": bool(conv.get("pinned")),
     }
 
 
 def _history_payload(data):
     convs = _conversation_list(data)
     active = _active_conversation(data, create=False)
-    ordered = sorted(convs, key=lambda c: c.get("updatedAt") or "", reverse=True)
+    ordered = sorted(
+        convs,
+        key=lambda c: (bool(c.get("pinned")), c.get("updatedAt") or ""),
+        reverse=True,
+    )
     return {
         "conversations": [_conversation_summary(c) for c in ordered],
         "activeId": (active or {}).get("id") or "",
@@ -1339,7 +1344,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/auth/google/exchange":
                 self._google_exchange(started)
                 return
-            if path in ("/api/chat/new", "/api/chat/conversation", "/api/chat/rename", "/api/chat/delete", "/api/chat/vote"):
+            if path in ("/api/chat/new", "/api/chat/conversation", "/api/chat/rename", "/api/chat/delete",
+                "/api/chat/vote", "/api/chat/pin"):
                 account_id, record = self._require_account()
                 if not account_id:
                     self._log("POST", path, 401, started)
@@ -2217,6 +2223,7 @@ class Handler(BaseHTTPRequestHandler):
                 "title": conv.get("title") or "New chat",
                 "turns": conv.get("turns") or [],
                 "updatedAt": conv.get("updatedAt") or "",
+                "pinned": bool(conv.get("pinned")),
             })
         elif path == "/api/chat/rename":
             title = " ".join(str(body.get("title") or "").split())[:60]
@@ -2226,6 +2233,11 @@ class Handler(BaseHTTPRequestHandler):
             conv["updatedAt"] = _now_iso()
             STORE.save_data(account_id, data)
             self._send(200, {"id": conv["id"], "title": title})
+        elif path == "/api/chat/pin":
+            pinned = bool(body.get("pinned", True))
+            conv["pinned"] = pinned
+            STORE.save_data(account_id, data)
+            self._send(200, {"id": conv["id"], "pinned": pinned})
         elif path == "/api/chat/delete":
             data["conversations"] = [c for c in _conversation_list(data) if c.get("id") != conv["id"]]
             if data.get("activeConversationId") == conv["id"]:
