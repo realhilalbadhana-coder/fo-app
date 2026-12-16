@@ -813,7 +813,9 @@ _LOG_ROUTES = frozenset({
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "fo-chat-proxy"
-    protocol_version = "HTTP/1.1"
+    # Some routes intentionally do not read a request body (e.g. authenticated lists).
+    # Use one request per origin connection so unused bytes cannot affect another request.
+    protocol_version = "HTTP/1.0"
 
     def log_message(self, fmt, *args):
         return
@@ -1376,7 +1378,9 @@ class Handler(BaseHTTPRequestHandler):
 
     # ------------------------------------------------------------------ chat
     def _chat(self, account_id, record, started):
-        body = getattr(self, "_pending_body", None) or self._read_json()
+        body = getattr(self, "_pending_body", None)
+        if body is None:
+            body = self._read_json()
         claimed = str(body.get("userId") or "").strip()
         message = body.get("message")
         requested = str(body.get("conversationId") or "").strip()
