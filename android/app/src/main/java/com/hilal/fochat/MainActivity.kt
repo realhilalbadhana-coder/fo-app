@@ -61,9 +61,19 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingHandoff.value = handoffFrom(intent)
+        // Edge to edge: the gradient is the window background, drawn behind the status and
+        // navigation bars, and the bars themselves are transparent with dark icons so they
+        // stay readable over the light top and the blue bottom.
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = true
+            isAppearanceLightNavigationBars = true
+        }
         setContent {
             MaterialTheme {
-                Surface(modifier = Modifier.fillMaxSize()) { App() }
+                Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) { App() }
             }
         }
     }
@@ -171,15 +181,15 @@ private fun App() {
                     .orEmpty(),
             )
         }
-        signedIn && inTask -> TaskThreadState(
+        signedIn && inTask -> FadeIn { TaskThreadState(
             owner = taskOwner,
             initialMessage = pendingTask,
             onInitialHandled = { pendingTask = null },
             onExit = { inTask = false },
             openConversationId = openTaskId,
             onOpened = { openTaskId = null },
-        )
-        signedIn -> ChatSession(
+        ) }
+        signedIn -> FadeIn { ChatSession(
             openConversationId = openChatId,
             onOpened = { openChatId = null },
             onExit = { inChat = false },
@@ -190,7 +200,7 @@ private fun App() {
             onPickHandled = { pickOnEntry = false },
             initialMessage = pendingMessage,
             onInitialHandled = { pendingMessage = null },
-        )
+        ) }
         else -> {
             var authBusy by remember { mutableStateOf(false) }
             var authError by remember { mutableStateOf<String?>(null) }
