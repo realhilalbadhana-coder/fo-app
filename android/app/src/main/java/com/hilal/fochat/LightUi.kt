@@ -227,7 +227,7 @@ fun Composer(
     placeholder: String = "Ask Asterion",
     speakLabel: Boolean = false,
     busy: Boolean = false,
-    onStop: () -> Unit = {},
+    onStop: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val tap = rememberTapHaptic()
@@ -263,7 +263,7 @@ fun Composer(
         // The trailing control morphs between stop, voice and send instead of swapping, so the
         // corner of the bar never blinks.
         val trailing = when {
-            busy -> "stop"
+            busy -> if (onStop == null) "busy" else "stop"
             value.isBlank() -> "voice"
             else -> "send"
         }
@@ -290,12 +290,13 @@ fun Composer(
                     .size(44.dp)
                     .clip(CircleShape)
                     .background(Light.accent)
-                    .pressable { tap(); onStop() },
+                    .pressable { tap(); onStop?.invoke() },
                 contentAlignment = Alignment.Center,
             ) {
                 AIcon(AIcons.stop, contentDescription = "Stop the answer", tint = Light.white, size = 22.dp)
             }
                 }
+                "busy" -> Spacer(Modifier.size(44.dp))
                 "voice" -> {
             if (onVoice != null) {
                 IconButtonTint(AIcons.mic, "Voice input", Light.ink, 22, onClick = onVoice)
@@ -504,8 +505,9 @@ fun ThreadTopBar(
     modelName: String = ModelChoice.label,
     onBack: () -> Unit = {},
     onModel: (() -> Unit)? = null,
-    onNewChat: () -> Unit = {},
+    onNewChat: (() -> Unit)? = {},
     onMore: (() -> Unit)? = null,
+    backLabel: String = "Menu",
 ) {
     Box(
         modifier = Modifier
@@ -525,7 +527,7 @@ fun ThreadTopBar(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            AIcon(AIcons.menu, contentDescription = "Menu", tint = Light.text, size = 22.dp)
+            AIcon(AIcons.menu, contentDescription = backLabel, tint = Light.text, size = 22.dp)
         }
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -547,7 +549,7 @@ fun ThreadTopBar(
                 AIcon(AIcons.chevronDown, contentDescription = null, tint = Light.text, size = 14.dp)
             }
         }
-        Row(
+        if (onNewChat != null || onMore != null) Row(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .shadow(12.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
@@ -555,7 +557,7 @@ fun ThreadTopBar(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            RefComposeMark(onClick = onNewChat, size = 22.dp, tint = Light.text)
+            if (onNewChat != null) RefComposeMark(onClick = onNewChat, size = 22.dp, tint = Light.text)
             if (onMore != null) {
                 Box(
                     modifier = Modifier
