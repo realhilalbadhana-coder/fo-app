@@ -20,9 +20,11 @@ sealed class ApiResult<out T> {
 
 data class TaskConversation(val id: String, val title: String, val channel: String, val startedAt: String)
 
-data class TaskTurn(val role: String, val text: String)
+data class TaskTurn(val role: String, val text: String, val stopped: Boolean = false)
 
-data class TaskReply(val status: String, val reply: String, val progress: String, val conversationId: String)
+data class TaskReply(val status: String, val reply: String, val progress: String, val conversationId: String, val error: String = "")
+
+data class TaskTranscript(val turns: List<TaskTurn>, val status: String, val progress: String, val error: String)
 
 data class TaskCall(val url: String, val expiresInMinutes: Int)
 
@@ -534,13 +536,22 @@ object Api {
         }.filter { it.id.isNotBlank() }
     }
 
-    fun taskTranscript(context: Context, conversationId: String): ApiResult<List<TaskTurn>> = guard {
+    private fun readTaskTranscript(context: Context, conversationId: String): TaskTranscript {
         val json = authed(context, "/api/task/conversation", JSONObject().put("id", conversationId))
         val array = json.optJSONArray("turns") ?: JSONArray()
-        (0 until array.length()).map { index ->
+        val turns = (0 until array.length()).map { index ->
             val item = array.getJSONObject(index)
-            TaskTurn(role = item.optString("role"), text = item.optString("text"))
+            TaskTurn(role = item.optString("role"), text = item.optString("text"), stopped = item.optBoolean("stopped"))
         }.filter { it.text.isNotBlank() }
+        return TaskTranscript(turns, json.optString("status"), json.optString("progress"), json.optString("error"))
+    }
+
+    fun taskTranscript(context: Context, conversationId: String): ApiResult<List<TaskTurn>> = guard {
+        readTaskTranscript(context, conversationId).turns
+    }
+
+    fun taskTranscriptState(context: Context, conversationId: String): ApiResult<TaskTranscript> = guard {
+        readTaskTranscript(context, conversationId)
     }
 
     fun taskSend(context: Context, message: String, conversationId: String?): ApiResult<TaskReply> = guard {
@@ -552,6 +563,7 @@ object Api {
             reply = json.optString("reply"),
             progress = json.optString("progress"),
             conversationId = json.optString("conversationId"),
+            error = json.optString("error"),
         )
     }
 
@@ -562,6 +574,7 @@ object Api {
             reply = json.optString("reply"),
             progress = json.optString("progress"),
             conversationId = json.optString("conversationId"),
+            error = json.optString("error"),
         )
     }
 
