@@ -152,17 +152,20 @@ def main():
         except urllib.error.HTTPError as error:
             good &= check("empty message refused", error.code == 400, error.code)
 
-        # 7. the guard runs on the way out: another account's words never reach the screen
+        # 7. Another account's facts never enter the provider prompt. Independently,
+        # a phone-shaped value supplied by a test provider is blocked on output.
         token_c, id_c = signup("c")
-        planted = "ZEBRAFINCH"
+        planted = "2025550178"
         data_a = srv.STORE.data(id_a)
         data_a["facts"] = (data_a.get("facts") or []) + [planted]
         srv.STORE.save_data(id_a, data_a)
-        srv.STORE.guard_add(srv._own_tokens(data_a), id_a)
 
         real_stream = srv.providers.stream_chat
 
-        def leaky(*args, **kwargs):
+        provider_inputs = []
+
+        def leaky(messages, *args, **kwargs):
+            provider_inputs.extend(messages)
             yield "Here is a fact. "
             yield "The code " + planted + " belongs to another person. "
             yield "That is all."
@@ -172,6 +175,8 @@ def main():
             frames_c, _, _ = stream(token_c, "Tell me something you know.")
         finally:
             srv.providers.stream_chat = real_stream
+        good &= check("the account never sends another account's fact to the provider",
+                      bool(provider_inputs) and planted not in json.dumps(provider_inputs))
         events_c = [n for n, _ in frames_c]
         shown_c = "".join(p["text"] for n, p in frames_c if n == "chunk")
         good &= check("the leaking sentence is never sent as a chunk", planted not in shown_c, shown_c[:120])
@@ -184,9 +189,10 @@ def main():
                       stored_c[-1].get("text", "")[:80] if stored_c else None)
 
         print("\nRESULT: " + ("all checks pass" if good else "FAILURES ABOVE"))
+        return 0 if good else 1
     finally:
         server.shutdown()
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
