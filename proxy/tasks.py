@@ -118,6 +118,9 @@ def start(store, account_id, message, conversation_id=None):
         raise TaskError("too_long", "That is too long for one task. Shorten it.")
 
     data, task = _bucket(store, account_id)
+    requested = (conversation_id or "").strip()
+    if requested and requested not in task["conversations"]:
+        raise TaskError("not_found", "No such task in this account.")
     runs = task["runs"]
     if int(runs.get("count") or 0) >= RUNS_PER_DAY:
         raise TaskError(
@@ -125,7 +128,7 @@ def start(store, account_id, message, conversation_id=None):
             "You have used today's %d task runs. They start again tomorrow." % RUNS_PER_DAY,
         )
 
-    cid = (conversation_id or "").strip() or ("task_" + uuid.uuid4().hex[:16])
+    cid = requested or ("task_" + uuid.uuid4().hex[:16])
     row = task["conversations"].get(cid)
     if row is None:
         row = {
@@ -279,8 +282,8 @@ def _run(store, account_id, conversation_id):
             if final:
                 row["turns"].append({"role": "assistant", "text": final, "at": _now(), "stopped": True})
             _save(store, account_id, data)
-            print("[task] account=%s conversation=%s status=stopped kept=%d"
-                  % (account_id, conversation_id, len(final or "")), flush=True)
+            print("[task] status=stopped kept=%d"
+                  % (len(final or "")), flush=True)
             return
 
         if not final:
@@ -293,22 +296,20 @@ def _run(store, account_id, conversation_id):
         row["reply"] = final
         row["turns"].append({"role": "assistant", "text": final, "at": _now()})
         _save(store, account_id, data)
-        print("[task] account=%s conversation=%s status=complete calls=%s chars=%s"
-              % (account_id, conversation_id, row["spend"]["calls"], row["spend"]["chars"]), flush=True)
+        print("[task] status=complete calls=%s chars=%s"
+              % (row["spend"]["calls"], row["spend"]["chars"]), flush=True)
     except TaskError as error:
         _fail(store, account_id, conversation_id, error.message)
-        print("[task] account=%s conversation=%s status=failed code=%s"
-              % (account_id, conversation_id, error.code), flush=True)
+        print("[task] status=failed code=%s"
+              % (error.code), flush=True)
     except providers.ProviderError:
         _fail(store, account_id, conversation_id,
               "The task could not run right now. Try again in a minute.")
-        print("[task] account=%s conversation=%s status=failed code=provider"
-              % (account_id, conversation_id), flush=True)
+        print("[task] status=failed code=provider", flush=True)
     except Exception as error:  # defensive: never leave a run stuck at working
         _fail(store, account_id, conversation_id,
               "The task stopped unexpectedly (%s)." % type(error).__name__)
-        print("[task] account=%s conversation=%s status=failed code=unexpected"
-              % (account_id, conversation_id), flush=True)
+        print("[task] status=failed code=unexpected", flush=True)
 
 
 def _fail(store, account_id, conversation_id, message):
