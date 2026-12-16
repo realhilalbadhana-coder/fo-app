@@ -212,17 +212,10 @@ fun ThreadThinking() {
 @Preview(name = "task-thread-running", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
 fun TaskThreadRunning() {
-    // The sample text is a real run's real output, captured from the live task routes:
-    // it plans and drafts. It does not send anything, and the screen must not pretend it does.
     TaskThreadScreen(
-        messages = listOf(
-            ThreadMessage(fromUser = true, text = "Plan how I should ask my landlord for a repair date, and draft the message."),
-            ThreadMessage(
-                fromUser = false,
-                text = "1. State the repair, urgency, and why it matters.\n2. Ask for a specific date and confirm the landlord’s availability.\n3. Set a reply deadline and say what you need if the date slips.\n4. Draft: “Hi [Landlord], could you confirm a repair date for [issue]? It affects [impact]. Please reply by [date]. If you can’t meet it, tell me the earliest date and what I should do.”\n5. Send it yourself, save the copy, and follow up on [follow-up date] if there’s no reply.",
-            ),
-        ),
+        messages = listOf(ThreadMessage(fromUser = true, text = "Plan how I should ask my landlord for a repair date, and draft the message.")),
         thinking = true,
+        onStop = {},
         activityLine = "Checking\u2026",
         footnote = "Runs on this account only.",
         title = "Task",
@@ -249,8 +242,9 @@ fun TaskThreadStopped() {
 @Composable
 fun TaskThreadEmpty() {
     TaskThreadScreen(
-        emptyLine = "Tasks are not available on this account yet.",
-        footnote = "The task tab needs an account that can act for you.",
+        emptyLine = "Tell Asterion what to do. It plans, drafts and checks on this account, up to 30 runs a day.",
+        footnote = "Runs on this account only.",
+        onNewTask = {},
         title = "Task",
     )
 }
@@ -452,6 +446,32 @@ private fun WithBars(statusDp: Int = 24, navDp: Int = 48, content: @Composable (
     }
 }
 
+@Preview(name = "glyphs", widthDp = 400, heightDp = 140, showBackground = true)
+@Composable
+fun GlyphsPreview() {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxSize().padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(14.dp),
+    ) {
+        RefComposeMark(onClick = {}, size = 64.dp)
+        RefShareMark(size = 44.dp)
+        RefPinMark(size = 44.dp)
+        RefPencilMark(size = 44.dp)
+        RefBinMark(size = 44.dp)
+    }
+}
+
+@Preview(name = "menu-open", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun MenuOpen360() {
+    ChatThreadScreen(
+        onAttach = {},
+        startMenuOpen = true,
+        simulatedInsets = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = 48.dp),
+    )
+}
+
 @Preview(name = "insets-chat", widthDp = 360, heightDp = 800, showBackground = true)
 @Composable
 fun InsetsChat() {
@@ -504,4 +524,40 @@ fun SettingsOwner393() {
 @Composable
 fun TaskUser393() {
     TaskTabScreen(owner = false, preview = true, previewConversations = sampleTaskConversations)
+}
+
+@Preview(name = "home-compact-insets", widthDp = 320, heightDp = 640, fontScale = 1.2f, showBackground = true)
+@Composable
+fun HomeCompactInsets() {
+    HomeScreen(
+        taskEnabled = true,
+        startDraft = "A short message",
+        simulatedInsets = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = 24.dp),
+    )
+}
+
+@Preview(name = "task-compact-keyboard", widthDp = 320, heightDp = 640, fontScale = 1.3f, showBackground = true)
+@Composable
+fun TaskCompactKeyboard() {
+    HomeScreen(
+        taskEnabled = true,
+        initialTab = 1,
+        startDraft = "Pack for a day trip",
+        keyboardUp = true,
+        keyboardInset = 290.dp,
+        simulatedInsets = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = 16.dp),
+    )
+}
+
+@Preview(name = "owner-task-working", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun OwnerTaskWorking() {
+    TaskThreadScreen(
+        messages = listOf(ThreadMessage(fromUser = true, text = "Draft a packing list for a weekend away.")),
+        thinking = true,
+        activityLine = "Working\u2026",
+        footnote = "Runs on your Fo account.",
+        composerPrompt = "Tell Fo what to do",
+        title = "Task",
+    )
 }
