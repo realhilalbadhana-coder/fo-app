@@ -21,11 +21,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -87,45 +93,20 @@ fun RefComposer(
     onSend: () -> Unit,
     busy: Boolean = false,
     onStop: () -> Unit = {},
+    onFocusChanged: (Boolean) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val tap = rememberTapHaptic()
     Box(modifier.fillMaxWidth()) {
-        // The reference's shadow, drawn rather than left to elevation: two very soft layers
-        // sitting mostly under the bar, so it renders the same everywhere and can be checked.
-        Box(
-            Modifier
-                .matchParentSize()
-                .padding(start = 0.dp, end = 0.dp, top = 0.dp, bottom = 0.dp)
-                .offset(y = 2.dp)
-                .clip(RoundedCornerShape(50))
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color(0x1416243A),
-                        0.22f to Color(0x2416243A),
-                        0.55f to Color(0x1616243A),
-                        1.0f to Color(0x0016243A),
-                    ),
-                ),
-        )
-        Box(
-            Modifier
-                .matchParentSize()
-                .padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 0.dp)
-                .offset(y = 14.dp)
-                .clip(RoundedCornerShape(50))
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to Color(0x00000000),
-                        0.5f to Color(0x0E16243A),
-                        1.0f to Color(0x00000000),
-                    ),
-                ),
-        )
+        // The reference is a glow, not a cast shadow: a soft halo that wraps the whole bar,
+        // a little stronger at the left and right than above and below, gone well before 20dp.
+        // Drawn as nested rounded rects because elevation does not render in the screenshot
+        // harness, so this is the only way the same thing shows in a render and on a phone.
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 68.dp)
+                .heightIn(min = 79.dp)
+                .drawBehind { drawComposerGlow() }
                 .background(Light.white, RoundedCornerShape(50))
                 .padding(start = 16.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -151,7 +132,9 @@ fun RefComposer(
                 onValueChange = onValueChange,
                 textStyle = TextStyle(color = Light.refInk, fontSize = 17.sp),
                 maxLines = 4,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { onFocusChanged(it.isFocused) },
             )
         }
         Box(
@@ -161,7 +144,7 @@ fun RefComposer(
                 .pressable { tap(); onMic() },
             contentAlignment = Alignment.Center,
         ) {
-            RefIcon(RefIcons.mic, "Dictate", size = 20.dp)
+            RefMicMark(size = 23.dp)
         }
         Spacer(Modifier.width(4.dp))
         Box(
@@ -181,12 +164,43 @@ fun RefComposer(
         ) {
             when {
                 busy -> AIcon(AIcons.stop, contentDescription = "Stop the answer", tint = Light.white, size = 22.dp)
-                value.isBlank() -> RefIcon(RefIcons.waveform, "Speak", size = 19.dp)
+                value.isBlank() -> RefVoiceMark(size = 27.dp)
                 else -> AIcon(AIcons.arrowUp, contentDescription = "Send", tint = Light.white, size = 22.dp)
             }
         }
     }
 }
+}
+
+/**
+ * The composer glow. Even on all sides, slightly wider sideways than up and down, peak alpha
+ * kept low so the bar reads as lighting the surface rather than dropping a shadow on it.
+ */
+private fun DrawScope.drawComposerGlow() {
+    // The halo has to be darker than the gradient it sits on, or it disappears into it:
+    // 0x16243A at a low alpha on the blue bottom read as nothing at 1:1. Peak here is 0.16,
+    // falling off quadratically to nothing at 18dp sideways and 12dp up and down, so the
+    // sides carry more of it than the top and bottom and there is no offset underneath.
+    val steps = 12
+    val tint = Color(0xFF16243A)
+    val peak = 0.16f
+    val reachX = 18f
+    val reachY = 12f
+    var prev = peak
+    for (i in 1..steps) {
+        val f = i.toFloat() / steps
+        val cum = peak * (1f - f) * (1f - f)
+        val delta = (prev - cum).coerceAtLeast(0f)
+        prev = cum
+        val hx = reachX * f
+        val vy = reachY * f
+        drawRoundRect(
+            color = tint.copy(alpha = delta),
+            topLeft = Offset(-hx, -vy),
+            size = Size(size.width + 2f * hx, size.height + 2f * vy),
+            cornerRadius = CornerRadius(size.height / 2f + vy),
+        )
+    }
 }
 
 /**
