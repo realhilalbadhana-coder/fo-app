@@ -9,6 +9,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -41,6 +43,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
 
 /**
@@ -75,7 +78,11 @@ fun HomeScreen(
     val context = androidx.compose.ui.platform.LocalContext.current
     var draft by remember { mutableStateOf(startDraft) }
     val firstName = greetingName
-    var tab by remember { mutableStateOf(initialTab) }
+    var selectedTab by remember { mutableStateOf(initialTab) }
+    val tab = if (taskEnabled) selectedTab else 0
+    LaunchedEffect(taskEnabled) {
+        if (!taskEnabled) selectedTab = 0
+    }
     var drawer by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var section by remember { mutableStateOf<String?>(null) }
@@ -118,66 +125,74 @@ fun HomeScreen(
                         // the real keyboard inset takes on a device, for the preview.
                         .padding(bottom = if (keyboardUp) keyboardInset else 0.dp),
                 ) {
-                val tight = maxHeight < 620.dp
+                val roomy = ((maxHeight - 630.dp) / 112.dp).coerceIn(0f, 1f)
                 Column(Modifier.fillMaxSize()) {
                     HomeHeader(
                         onMenu = { drawer = true },
                         onAvatar = { profile = true },
                         onNewChat = onStart,
                     )
-                    Spacer(Modifier.height(if (compact) 18.dp else if (tight) 16.dp else 115.dp))
-                    androidx.compose.animation.AnimatedVisibility(
-                        visible = !compact,
-                        enter = fadeIn(tween(240)) +
-                            slideInVertically(tween(240)) { it / 8 },
-                        exit = fadeOut(tween(200)) +
-                            androidx.compose.animation.slideOutVertically(tween(200)) { -it / 8 },
+                    // Keep the controls outside the scroll area. Larger text or an open IME
+                    // can squeeze the suggestions, but must never push the composer offscreen.
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .weight(1f, fill = compact)
+                            .verticalScroll(rememberScrollState()),
                     ) {
-                    Column {
-                    AnimatedContent(
-                        targetState = tab,
-                        transitionSpec = {
-                            (fadeIn(tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)) +
-                                slideInVertically(
-                                    animationSpec = tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing),
-                                ) { it / 20 }) togetherWith
-                                fadeOut(tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
-                        },
-                        label = "mode",
-                    ) { shownTab ->
-                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            SparkleFour(size = 37.dp)
-                            Spacer(Modifier.height(22.dp))
-                            Text(
-                                text = if (shownTab == 0) {
-                                    if (firstName.isBlank()) "The mic is yours" else "The mic is yours, $firstName"
-                                } else {
-                                    "What can I get done for you?"
-                                },
-                                color = Light.refInk,
-                                fontSize = 32.sp,
-                                lineHeight = 38.sp,
-                                letterSpacing = (-0.4).sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                            )
+                        Spacer(Modifier.height(if (compact) 18.dp else lerp(16.dp, 115.dp, roomy)))
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = !compact,
+                            enter = fadeIn(tween(240)) +
+                                slideInVertically(tween(240)) { it / 8 },
+                            exit = fadeOut(tween(200)) +
+                                androidx.compose.animation.slideOutVertically(tween(200)) { -it / 8 },
+                        ) {
+                        Column {
+                        AnimatedContent(
+                            targetState = tab,
+                            transitionSpec = {
+                                (fadeIn(tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing)) +
+                                    slideInVertically(
+                                        animationSpec = tween(320, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                    ) { it / 20 }) togetherWith
+                                    fadeOut(tween(220, easing = androidx.compose.animation.core.FastOutSlowInEasing))
+                            },
+                            label = "mode",
+                        ) { shownTab ->
+                            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                                SparkleFour(size = 37.dp)
+                                Spacer(Modifier.height(22.dp))
+                                Text(
+                                    text = if (shownTab == 0) {
+                                        if (firstName.isBlank()) "The mic is yours" else "The mic is yours, $firstName"
+                                    } else {
+                                        "What can I get done for you?"
+                                    },
+                                    color = Light.refInk,
+                                    fontSize = 32.sp,
+                                    lineHeight = 38.sp,
+                                    letterSpacing = (-0.4).sp,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+                                )
+                            }
                         }
-                    }
-                    }
-                    }
-                    Spacer(Modifier.height(if (compact) 6.dp else if (tight) 16.dp else 125.dp))
-                    val rows = if (tab == 0) chatSuggestions else taskSuggestions
-                    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
-                        rows.forEach { row ->
-                            SuggestionRow(row.first, row.second) {
-                                draft = row.second
+                        }
+                        }
+                        Spacer(Modifier.height(if (compact) 6.dp else lerp(16.dp, 125.dp, roomy)))
+                        val rows = if (tab == 0) chatSuggestions else taskSuggestions
+                        Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                            rows.forEach { row ->
+                                SuggestionRow(row.first, row.second) {
+                                    draft = row.second
+                                }
                             }
                         }
                     }
-                    if (compact) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(10.dp))
+                    if (!compact) Spacer(Modifier.height(10.dp))
                     if (taskEnabled) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            RefSegmented(activeIndex = tab, onSelect = { tab = it })
+                            RefSegmented(activeIndex = tab, onSelect = { selectedTab = it })
                         }
                         Spacer(Modifier.height(12.dp))
                     }
@@ -214,10 +229,10 @@ fun HomeScreen(
             }
         }
 
-        LaunchedEffect(drawer) {
+        LaunchedEffect(drawer, taskEnabled) {
             if (!drawer) return@LaunchedEffect
             val chats = withContext(Dispatchers.IO) { Api.historyList(context) }
-            val tasks = withContext(Dispatchers.IO) { Api.taskConversations(context) }
+            val tasks = if (taskEnabled) withContext(Dispatchers.IO) { Api.taskConversations(context) } else null
             val merged = mutableListOf<ChatSummary>()
             if (chats is ApiResult.Ok) merged += chats.value
             if (tasks is ApiResult.Ok) {
@@ -249,12 +264,14 @@ fun HomeScreen(
             exit = fadeOut(tween(150)) + androidx.compose.animation.slideOutHorizontally(tween(180)) { -it / 4 },
         ) {
             DrawerPanel(
-                chats = drawerChats,
+                chats = if (taskEnabled) drawerChats else drawerChats.filterNot { it.isTask },
                 onOpenConversation = {
                     drawer = false
                     onOpenConversation(it)
                 },
-                chatsNote = if (drawerChats.isEmpty()) "Your chats and tasks will appear here." else null,
+                chatsNote = if (drawerChats.none { taskEnabled || !it.isTask }) {
+                    if (taskEnabled) "Your chats and tasks will appear here." else "Your chats will appear here."
+                } else null,
                 onClose = { drawer = false },
                 onOpenChat = {
                     drawer = false
