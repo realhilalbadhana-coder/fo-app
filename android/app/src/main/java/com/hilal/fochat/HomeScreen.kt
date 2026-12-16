@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -62,6 +65,8 @@ fun HomeScreen(
     startWithPicker: Boolean = false,
     startDraft: String = "",
     keyboardUp: Boolean = false,
+    keyboardInset: androidx.compose.ui.unit.Dp = 300.dp,
+    startFocused: Boolean = false,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var draft by remember { mutableStateOf(startDraft) }
@@ -73,6 +78,10 @@ fun HomeScreen(
     var profile by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(startWithPicker) }
     var more by remember { mutableStateOf(false) }
+    var fieldFocused by remember { mutableStateOf(startFocused) }
+    // With the keyboard up the reference drops the sparkle and the heading entirely and moves
+    // the rows up under the top bar, so the pill and the composer sit on the keyboard.
+    val compact = fieldFocused || keyboardUp
     var drawerChats by remember { mutableStateOf<List<ChatSummary>>(emptyList()) }
     fun sendNow(text: String) {
         val trimmed = text.trim()
@@ -97,9 +106,12 @@ fun HomeScreen(
                 androidx.compose.foundation.layout.BoxWithConstraints(
                     Modifier
                         .fillMaxSize()
+                        // The gradient runs behind the system bars; the content keeps clear of
+                        // them, so nothing sits under the status bar or the navigation bar.
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
                         // A keyboard takes the bottom of the screen; this is the same space
                         // the real keyboard inset takes on a device, for the preview.
-                        .padding(bottom = if (keyboardUp) 300.dp else 0.dp),
+                        .padding(bottom = if (keyboardUp) keyboardInset else 0.dp),
                 ) {
                 val tight = maxHeight < 620.dp
                 Column(Modifier.fillMaxSize()) {
@@ -108,7 +120,15 @@ fun HomeScreen(
                         onAvatar = { profile = true },
                         onNewChat = onStart,
                     )
-                    Spacer(Modifier.height(if (tight) 16.dp else 115.dp))
+                    Spacer(Modifier.height(if (compact) 18.dp else if (tight) 16.dp else 115.dp))
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = !compact,
+                        enter = fadeIn(tween(240)) +
+                            slideInVertically(tween(240)) { it / 8 },
+                        exit = fadeOut(tween(200)) +
+                            androidx.compose.animation.slideOutVertically(tween(200)) { -it / 8 },
+                    ) {
+                    Column {
                     AnimatedContent(
                         targetState = tab,
                         transitionSpec = {
@@ -138,7 +158,9 @@ fun HomeScreen(
                             )
                         }
                     }
-                    Spacer(Modifier.height(if (tight) 16.dp else 125.dp))
+                    }
+                    }
+                    Spacer(Modifier.height(if (compact) 6.dp else if (tight) 16.dp else 125.dp))
                     val rows = if (tab == 0) chatSuggestions else taskSuggestions
                     Column(Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                         rows.forEach { row ->
@@ -147,7 +169,7 @@ fun HomeScreen(
                             }
                         }
                     }
-                    Spacer(Modifier.height(10.dp))
+                    if (compact) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(10.dp))
                     if (taskEnabled) {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             RefSegmented(activeIndex = tab, onSelect = { tab = it })
@@ -162,7 +184,8 @@ fun HomeScreen(
                         onMic = { dictateFill() },
                         onWave = { dictateSend() },
                         onSend = { sendNow(draft.trim()) },
-                        modifier = Modifier.padding(horizontal = 40.dp),
+                        onFocusChanged = { fieldFocused = it },
+                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
                     Spacer(Modifier.height(14.dp))
                 }
@@ -203,13 +226,23 @@ fun HomeScreen(
             )
         }
 
-        if (drawer) {
+        androidx.compose.animation.AnimatedVisibility(
+            visible = drawer,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(160)),
+        ) {
             Box(
                 Modifier
                     .fillMaxSize()
                     .background(Color(0x08000000))
                     .clickable { drawer = false },
             )
+        }
+        androidx.compose.animation.AnimatedVisibility(
+            visible = drawer,
+            enter = fadeIn(tween(200)) + androidx.compose.animation.slideInHorizontally(tween(220)) { -it / 4 },
+            exit = fadeOut(tween(150)) + androidx.compose.animation.slideOutHorizontally(tween(180)) { -it / 4 },
+        ) {
             DrawerPanel(
                 chats = drawerChats,
                 onOpenConversation = {
