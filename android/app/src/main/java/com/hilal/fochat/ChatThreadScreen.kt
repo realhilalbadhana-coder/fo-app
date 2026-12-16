@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -129,6 +130,8 @@ fun ChatThreadScreen(
     keyboardInset: Dp = 0.dp,
     simulatedInsets: androidx.compose.foundation.layout.PaddingValues =
         androidx.compose.foundation.layout.PaddingValues(0.dp),
+    // Previews only: open the thread menu so a render can show it.
+    startMenuOpen: Boolean = false,
     startVoice: Boolean = false,
     onVoiceHandled: () -> Unit = {},
     onAttach: (() -> Unit)? = null,
@@ -138,6 +141,8 @@ fun ChatThreadScreen(
     onRetry: () -> Unit = {},
     onNewChat: () -> Unit = {},
     onShare: (String) -> Unit = {},
+    pinned: Boolean = false,
+    onPin: (Boolean) -> Unit = {},
     onSpeak: (String) -> Unit = {},
     onFeedback: (String, Boolean) -> Unit = { _, _ -> },
 ) {
@@ -145,7 +150,7 @@ fun ChatThreadScreen(
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var picker by remember { mutableStateOf(false) }
-    var topMenu by remember { mutableStateOf(false) }
+    var topMenu by remember { mutableStateOf(startMenuOpen) }
     var renaming by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val count = messages.size + if (thinking) 1 else 0
@@ -361,31 +366,38 @@ fun ChatThreadScreen(
                     onMore = { topMenu = true },
                 )
             }
-            Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 52.dp)) {
-                DropdownMenu(expanded = topMenu, onDismissRequest = { topMenu = false }) {
-                    DropdownMenuItem(
-                        text = { Text("New chat", color = Light.ink, fontSize = 15.sp) },
-                        onClick = { topMenu = false; onNewChat() },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Choose model", color = Light.ink, fontSize = 15.sp) },
-                        onClick = { topMenu = false; picker = true },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Copy last answer", color = Light.ink, fontSize = 15.sp) },
-                        onClick = {
-                            topMenu = false
-                            messages.lastOrNull { !it.fromUser }?.let { onCopy(it.text) }
-                        },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Rename this chat", color = Light.ink, fontSize = 15.sp) },
-                        onClick = { topMenu = false; renaming = true },
-                    )
-                    DropdownMenuItem(
-                        text = { Text("Delete this chat", color = Light.ink, fontSize = 15.sp) },
-                        onClick = { topMenu = false; deleting = true },
-                    )
+            if (topMenu) {
+                // The reference's menu: a white rounded card over the content, one row per
+                // action, a thin outline glyph on the left and the label in the same ink.
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .clickable { topMenu = false },
+                )
+                Column(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 78.dp, end = 14.dp)
+                        .width(238.dp)
+                        .shadow(
+                            24.dp,
+                            RoundedCornerShape(26.dp),
+                            ambientColor = Color(0x1A16243A),
+                            spotColor = Color(0x2416243A),
+                        )
+                        .background(Light.white, RoundedCornerShape(26.dp))
+                        .padding(vertical = 10.dp),
+                ) {
+                    ThreadMenuRow({ RefShareMark(size = 21.dp) }, "Share") {
+                        topMenu = false
+                        onShare(transcriptText(messages))
+                    }
+                    ThreadMenuRow({ RefPinMark(size = 21.dp) }, if (pinned) "Unpin" else "Pin") {
+                        topMenu = false
+                        onPin(!pinned)
+                    }
+                    ThreadMenuRow({ RefPencilMark(size = 21.dp) }, "Rename") { topMenu = false; renaming = true }
+                    ThreadMenuRow({ RefBinMark(size = 21.dp) }, "Delete") { topMenu = false; deleting = true }
                 }
             }
             if (picker) {
@@ -556,6 +568,7 @@ fun ChatSession(
     var streamingText by remember { mutableStateOf("") }
     var loadedVotes by remember { mutableStateOf(mapOf<Int, Boolean>()) }
     var loadedTitle by remember { mutableStateOf("") }
+    var pinned by remember { mutableStateOf(false) }
     var handle by remember { mutableStateOf<ChatStreamHandle?>(null) }
     var pendingImage by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var pendingPayload by remember { mutableStateOf<String?>(null) }
@@ -698,10 +711,10 @@ fun ChatSession(
         val id = openConversationId ?: return@LaunchedEffect
         when (val result = withContext(Dispatchers.IO) { Api.historyOpen(context, id) }) {
             is ApiResult.Ok -> {
-                messages = result.value.map { turn ->
+                messages = result.value.turns.map { turn ->
                     ThreadMessage(fromUser = turn.role == "user", text = turn.text)
                 }
-                loadedVotes = result.value.mapIndexedNotNull { index, turn ->
+                loadedVotes = result.value.turns.mapIndexedNotNull { index, turn ->
                     when (turn.vote) {
                         "up" -> index to true
                         "down" -> index to false
@@ -709,6 +722,7 @@ fun ChatSession(
                     }
                 }.toMap()
                 conversationId = id
+                pinned = result.value.pinned
             }
             is ApiResult.Failure -> {
                 messages = messages + ThreadMessage(fromUser = false, text = result.message, isError = true)
@@ -776,6 +790,14 @@ fun ChatSession(
         },
         onNewChat = { newChat() },
         onShare = { shareText(it) },
+        pinned = pinned,
+        onPin = { want ->
+            val id = conversationId
+            if (id != null) {
+                pinned = want
+                scope.launch { withContext(Dispatchers.IO) { Api.pinConversation(context, id, want) } }
+            }
+        },
         onSpeak = { speak(it) },
         onFeedback = { messageId, good ->
             val target = messages.firstOrNull { it.id == messageId }
@@ -790,3 +812,33 @@ fun ChatSession(
         },
     )
 }
+
+/** One row of the reference's menu card. */
+@Composable
+private fun ThreadMenuRow(
+    icon: @Composable () -> Unit,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        icon()
+        Text(
+            label,
+            color = Light.ink,
+            fontSize = 20.sp,
+            modifier = Modifier.padding(start = 16.dp),
+        )
+    }
+}
+
+/** The whole conversation as plain text, for the share sheet. */
+private fun transcriptText(messages: List<ThreadMessage>): String =
+    messages.joinToString("\n\n") { m ->
+        if (m.fromUser) "Me: ${m.text}" else "Asterion: ${m.text}"
+    }
