@@ -555,9 +555,22 @@ fun ThreadTopBar(
                 .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButtonTint(AIcons.pencilDotted, "New chat", Light.text, 22, onClick = onNewChat)
+            RefComposeMark(onClick = onNewChat, size = 22.dp, tint = Light.text)
             if (onMore != null) {
-                IconButtonTint(AIcons.more, "More options", Light.text, 22, onClick = onMore)
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .pressable(onClick = onMore),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    androidx.compose.material3.Icon(
+                        imageVector = RefDots,
+                        contentDescription = "More options",
+                        tint = Light.text,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
         }
     }
