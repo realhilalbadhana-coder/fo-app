@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -155,9 +156,26 @@ fun ChatThreadScreen(
         }
     }
 
-    LaunchedEffect(count) {
-        if (count > 0) listState.animateScrollToItem(count - 1)
+    // Follow the answer only while the reader is already at the bottom. A drag away stops it,
+    // and coming back to the bottom starts it again, so the text never moves under a reader
+    // who scrolled up to re-read something.
+    var follow by remember { mutableStateOf(true) }
+    LaunchedEffect(listState) {
+        listState.interactionSource.interactions.collect { interaction ->
+            if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) follow = false
+        }
     }
+    LaunchedEffect(listState) {
+        androidx.compose.runtime.snapshotFlow { !listState.canScrollForward }
+            .collect { atEnd -> if (atEnd) follow = true }
+    }
+    LaunchedEffect(count) {
+        if (count > 0 && follow) listState.animateScrollToItem(count - 1)
+    }
+    // History is already there when a conversation opens, so only messages that arrive after
+    // the screen is up animate in.
+    var settled by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { settled = true }
 
     Box(
         Modifier
@@ -191,6 +209,16 @@ fun ChatThreadScreen(
                         verticalArrangement = Arrangement.spacedBy(22.dp),
                     ) {
                         itemsIndexed(messages, key = { _, m -> m.id }) { index, message ->
+                            var shown by remember(message.id) { mutableStateOf(settled) }
+                            LaunchedEffect(message.id) { shown = true }
+                            androidx.compose.animation.AnimatedVisibility(
+                                visible = shown,
+                                enter = androidx.compose.animation.fadeIn(
+                                    androidx.compose.animation.core.tween(200),
+                                ) + androidx.compose.animation.slideInVertically(
+                                    androidx.compose.animation.core.tween(220),
+                                ) { it / 12 },
+                            ) {
                             ThreadTurn(
                                 message,
                                 isLast = index == messages.lastIndex && !thinking,
@@ -205,6 +233,7 @@ fun ChatThreadScreen(
                                 },
                                 onNewChat = onNewChat,
                             )
+                            }
                         }
                         if (thinking) {
                             item(key = "streaming") {
@@ -218,16 +247,32 @@ fun ChatThreadScreen(
                                         )
                                         Spacer(Modifier.height(8.dp))
                                     }
-                                    Text(
-                                        text = when {
-                                            stage == "writing" && streamingText.isNotEmpty() -> "Writing\u2026"
-                                            stage == "saving" -> "Saving\u2026"
-                                            streamingText.isNotEmpty() -> "Writing\u2026"
-                                            else -> "Asterion is thinking\u2026 ${thinkingSeconds}s"
+                                    val stageKind = when {
+                                        stage == "saving" -> "saving"
+                                        stage == "writing" || streamingText.isNotEmpty() -> "writing"
+                                        else -> "thinking"
+                                    }
+                                    androidx.compose.animation.AnimatedContent(
+                                        targetState = stageKind,
+                                        transitionSpec = {
+                                            androidx.compose.animation.fadeIn(
+                                                androidx.compose.animation.core.tween(160),
+                                            ) togetherWith androidx.compose.animation.fadeOut(
+                                                androidx.compose.animation.core.tween(160),
+                                            )
                                         },
-                                        color = Light.textSecondary,
-                                        fontSize = 15.sp,
-                                    )
+                                        label = "stage",
+                                    ) { kind ->
+                                        Text(
+                                            text = when (kind) {
+                                                "saving" -> "Saving\u2026"
+                                                "writing" -> "Writing\u2026"
+                                                else -> "Asterion is thinking\u2026 ${thinkingSeconds}s"
+                                            },
+                                            color = Light.textSecondary,
+                                            fontSize = 15.sp,
+                                        )
+                                    }
                                 }
                             }
                         }
