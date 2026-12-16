@@ -10,7 +10,6 @@ What this never logs: message text, answers, phone numbers, tokens, passwords,
 conversation ids, request or response bodies, upstream error bodies.
 """
 
-import hashlib
 import hmac
 import json
 import os
@@ -32,7 +31,6 @@ except Exception:  # a broken provider layer must never stop the server booting
     providers = None
 from memory import (
     MAX_TURNS,
-    append_turn,
     link_findings,
     note_facts,
     pattern_findings,
@@ -48,16 +46,14 @@ from store import (
 WAJO_MCP_URL = os.environ.get("WAJO_MCP_URL", "https://mcp.api.wajo.ai/fo")
 WAJO_API_KEY = os.environ.get("WAJO_API_KEY", "").strip()
 PORT = int(os.environ.get("PORT", "8080"))
-CHAT_DEADLINE_S = float(os.environ.get("CHAT_DEADLINE_SECONDS", "75"))
-CHAT_ENGINE = os.environ.get("CHAT_ENGINE", "nvidia").strip().lower()
+CHAT_ENGINE = "nvidia"  # Ordinary chat and canary never use the owner Wajo credential.
 MAX_ANSWER_TOKENS = int(os.environ.get("MAX_ANSWER_TOKENS", "1400"))
-POLL_WAIT_S = 30
 MAX_MESSAGE_CHARS = 8000
 MIN_PASSWORD_CHARS = 8
 MAX_IMAGE_CHARS = int(os.environ.get("MAX_IMAGE_CHARS", "6000000"))
 
 # The Task tab acts on the owner's own Fo account with a key we hold server side,
-# so it is not a per-user feature. Only the accounts named here may reach it.
+# so it is not a per-user feature. Exactly one configured account can reach it.
 # Ownership is an account id we hold, never an email address: an email is typed by
 # whoever is signing up, so an email allowlist let anyone claim it by registering
 # with the same address. With the list empty nobody can reach the tab: it is
@@ -65,43 +61,31 @@ MAX_IMAGE_CHARS = int(os.environ.get("MAX_IMAGE_CHARS", "6000000"))
 FO_OWNER_ACCOUNTS = tuple(
     a.strip() for a in os.environ.get("FO_OWNER_ACCOUNT_IDS", "").split(",") if a.strip()
 )
-FO_OWNER_EMAILS = ()  # retired on purpose; see above. Never decide ownership from an email.
 
 
 def is_fo_owner(account_id, record):
     """True only for an account id we hold. Nothing a person can type grants this."""
-    if not account_id or not FO_OWNER_ACCOUNTS:
-        return False
-    return account_id in FO_OWNER_ACCOUNTS
+    return bool(account_id and len(FO_OWNER_ACCOUNTS) == 1 and account_id == FO_OWNER_ACCOUNTS[0])
 
-# The Task tab is open to every account, each on its own backend. Set TASK_OPEN=0 to
-# close it again without a code change; the owner's Fo path is unaffected either way.
-TASK_OPEN = os.environ.get("TASK_OPEN", "1").strip() != "0"
+# Only an explicit opt-in opens local Task to other accounts. The owner path stays separate.
+TASK_OPEN = os.environ.get("TASK_OPEN", "0").strip() == "1"
 
 STARTED_AT = time.time()
 
-# A read-only check that Wajo answers with this server's key: one list_agents call, no
-# writes, no user data beyond a count. It is what /api/health reports as wajoProbe.
-WAJO_PROBE = {"ok": None, "conversations": None, "at": "", "error": ""}
+# Only availability is public. Never retain conversation rows, counts or upstream errors.
+WAJO_PROBE = {"ok": None}
 
 
 def _wajo_probe():
     global WAJO_PROBE
-    if not WAJO_API_KEY:
-        WAJO_PROBE = {"ok": False, "conversations": None, "at": "", "error": "no_key"}
+    if not WAJO_API_KEY or len(FO_OWNER_ACCOUNTS) != 1:
+        WAJO_PROBE = {"ok": False}
         return
     try:
-        # The Fo endpoint exposes Fo's own tools; listing his conversations is read-only.
-        rows = fo_conversations()
-        WAJO_PROBE = {
-            "ok": True,
-            "conversations": len(rows),
-            "at": _now_iso(),
-            "error": "",
-        }
-    except Exception as exc:
-        message = str(getattr(exc, "message", "") or type(exc).__name__)[:120]
-        WAJO_PROBE = {"ok": False, "conversations": None, "at": _now_iso(), "error": message}
+        fo_conversations()
+        WAJO_PROBE = {"ok": True}
+    except Exception:
+        WAJO_PROBE = {"ok": False}
 STORE = Store()
 
 
@@ -235,12 +219,9 @@ def _rpc(method, params, timeout):
             raw = resp.read().decode("utf-8", "replace")
             content_type = resp.headers.get("Content-Type", "")
     except urllib.error.HTTPError as exc:
-        detail = ""
-        try:
-            detail = exc.read().decode("utf-8", "replace")
-        except Exception:
-            pass
-        raise UpstreamError(502, "wajo_http_error", _short_http_error(exc.code, detail))
+        if exc.code == 404:
+            raise UpstreamError(404, "not_found", "No such Wajo object.") from None
+        raise UpstreamError(502, "wajo_http_error", _short_http_error(exc.code)) from None
     except (TimeoutError, OSError) as exc:
         raise UpstreamError(504, "wajo_unreachable", "Wajo did not answer in time (%s)." % type(exc).__name__)
 
@@ -248,9 +229,7 @@ def _rpc(method, params, timeout):
     if payload is None:
         raise UpstreamError(502, "wajo_bad_response", "Wajo sent a response this server could not read.")
     if payload.get("error"):
-        err = payload["error"]
-        message = err.get("message") if isinstance(err, dict) else str(err)
-        raise UpstreamError(502, "wajo_error", "Wajo returned an error: %s" % (message or "unknown error"))
+        raise UpstreamError(502, "wajo_error", "Wajo could not complete this request.")
     result = payload.get("result")
     if result is None:
         raise UpstreamError(502, "wajo_bad_response", "Wajo sent a response with no result.")
@@ -277,23 +256,11 @@ def _parse_rpc_body(raw, content_type):
         return None
 
 
-def _short_http_error(status, detail):
-    hint = ""
-    try:
-        parsed = json.loads(detail)
-        if isinstance(parsed, dict):
-            hint = parsed.get("message") or parsed.get("error") or ""
-            if isinstance(hint, dict):
-                hint = hint.get("message", "")
-    except Exception:
-        hint = ""
-    hint = str(hint)[:200].strip()
+def _short_http_error(status):
     if status == 401:
         return "Wajo rejected the API key (HTTP 401)."
     if status == 429:
         return "Wajo is rate limiting this key (HTTP 429). Try again shortly."
-    if hint:
-        return "Wajo returned HTTP %d: %s" % (status, hint)
     return "Wajo returned HTTP %d." % status
 
 
@@ -340,6 +307,8 @@ def fo_transcript(conversation_id):
 
 def _tool_payload(result):
     if isinstance(result, dict):
+        if result.get("isError"):
+            raise UpstreamError(502, "wajo_tool_error", "Wajo reported the tool call as failed.")
         structured = result.get("structuredContent")
         if isinstance(structured, dict) and structured:
             return structured
@@ -354,36 +323,19 @@ def _tool_payload(result):
                             return parsed
                     except ValueError:
                         return {"response": text, "status": "complete"}
-        if result.get("isError"):
-            raise UpstreamError(502, "wajo_tool_error", "Wajo reported the tool call as failed.")
     raise UpstreamError(502, "wajo_bad_response", "Wajo sent a tool result this server could not read.")
 
 
-SUSPICIOUSLY_FAST_SECONDS = 1.5
-
-
-def ask_fo(message, conversation_id):
-    """One turn, then confirm it actually landed in the conversation.
-
-    Wajo sometimes answers a fresh turn in a few hundred milliseconds with the
-    previous reply. The confirmation costs one get_fo_conversation round trip
-    (about 250 ms on an 8-20 s turn) and it is the only thing that catches a
-    silently lost message, so it stays unconditional.
-    """
-    for attempt in (1, 2):
-        started = time.monotonic()
-        answer, conversation_id, status = _ask_once(message, conversation_id)
-        fast = (time.monotonic() - started) < SUSPICIOUSLY_FAST_SECONDS
-        if not fast and _turn_recorded(conversation_id, message, answer):
-            return answer, conversation_id, status
-        if fast:
-            print("stale-reply guard: reply came back in under a second, asking again", flush=True)
-        time.sleep(1.0)
-    raise UpstreamError(
-        502,
-        "wajo_turn_lost",
-        "Fo replied but the message did not reach the conversation. Send it again.",
-    )
+def _wajo_reply_payload(reply, conversation_id):
+    status = str(reply.get("status") or "complete").strip().lower()
+    if status in {"failed", "error"} or reply.get("error"):
+        raise UpstreamError(502, "wajo_tool_error", "Wajo could not finish this request.")
+    return {
+        "status": status,
+        "reply": str(reply.get("response") or reply.get("message") or ""),
+        "conversationId": str(reply.get("conversationId") or conversation_id or ""),
+        "progress": str(reply.get("progress") or ""),
+    }
 
 
 def model_messages(message_text, data, strict=False, prefix=""):
@@ -566,143 +518,25 @@ def ask_model(message_text, data, model_key, strict=False, prefix="", image=None
 
 
 def ask_canary(message_text):
-    """The canary turn: same engine as chat, on this cycle's key."""
-    if CHAT_ENGINE == "nvidia":
-        if providers is None or len(providers.RING) == 0:
-            raise UpstreamError(503, "chat_unconfigured", "Chat is not set up on this server yet.")
-        system = "\n".join([STRICT_INSTRUCTION, "Nothing is known about this person beyond this conversation."])
-        messages = [{"role": "system", "content": system}, {"role": "user", "content": message_text}]
-        try:
-            text, _model_id, _key_index = providers.chat(
-                messages,
-                "auto",
-                max_tokens=MAX_ANSWER_TOKENS,
-                start_index=_canary_key_index(),
-            )
-        except providers.ProviderError as error:
-            raise UpstreamError(502, "model_unavailable", error.message)
-        return text, None, "complete"
-    return ask_fo(build_prompt(message_text, {}, strict=True), None)
+    """A synthetic probe against the same NVIDIA provider used for ordinary chat."""
+    if providers is None or len(providers.RING) == 0:
+        raise UpstreamError(503, "chat_unconfigured", "Chat is not set up on this server yet.")
+    system = "\n".join([STRICT_INSTRUCTION, "Nothing is known about this person beyond this conversation."])
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": message_text}]
+    try:
+        text, _model_id, _key_index = providers.chat(
+            messages, "auto", max_tokens=MAX_ANSWER_TOKENS, start_index=_canary_key_index(),
+        )
+    except providers.ProviderError as error:
+        raise UpstreamError(502, "model_unavailable", error.message)
+    return text, None, "complete"
 
 
 def ask_engine(message_text, data, conversation_id, model_key, strict=False, prefix="", image=None):
-    """The one place that decides which engine answers: Fo (default) or our own models."""
-    if CHAT_ENGINE == "nvidia":
-        text, status, key_index = ask_model(
-            message_text, data, model_key, strict=strict, prefix=prefix, image=image
-        )
-        return text, conversation_id, status, key_index
-    prompt = build_prompt(message_text, data, strict=strict)
-    answer, conversation, state = ask_fo((prefix + "\n" + prompt) if prefix else prompt, conversation_id)
-    return answer, conversation, state, None
-
-
-def _turn_recorded(conversation_id, message, answer):
-    try:
-        history = get_history(conversation_id)
-    except UpstreamError:
-        return True
-    turns = history.get("turns") or []
-    if len(turns) < 2:
-        return False
-    last_user = None
-    for index in range(len(turns) - 1, -1, -1):
-        if turns[index].get("role") == "user":
-            last_user = index
-            break
-    if last_user is None:
-        return False
-    if not _same_text(turns[last_user].get("text"), message):
-        return False
-    answers = [t for t in turns[last_user + 1:] if t.get("role") == "assistant"]
-    if not answers:
-        return False
-    return _same_text(answers[-1].get("text"), answer)
-
-
-def _same_text(stored, sent):
-    def norm(value):
-        return " ".join(str(value or "").split())[:80]
-
-    return norm(stored) == norm(sent)
-
-
-def _ask_once(message, conversation_id):
-    deadline = time.monotonic() + CHAT_DEADLINE_S
-    args = {"message": message}
-    if conversation_id:
-        args["conversationId"] = conversation_id
-    else:
-        args["newConversation"] = True
-
-    payload = _tool_payload(_rpc("tools/call", {"name": "ask_fo", "arguments": args}, _remaining(deadline)))
-    status = (payload.get("status") or "").lower()
-    conversation = payload.get("conversationId") or conversation_id
-    answer = payload.get("response") or ""
-
-    while status == "working":
-        left = _remaining(deadline)
-        if left <= 1:
-            raise UpstreamError(504, "wajo_timeout", "Fo is still working after %d seconds. Try again." % int(CHAT_DEADLINE_S))
-        poll_args = {"waitSeconds": int(min(POLL_WAIT_S, max(1, left - 1)))}
-        if conversation:
-            poll_args["conversationId"] = conversation
-        payload = _tool_payload(_rpc("tools/call", {"name": "get_fo_reply", "arguments": poll_args}, left))
-        status = (payload.get("status") or "").lower()
-        conversation = payload.get("conversationId") or conversation
-        answer = payload.get("response") or answer
-
-    if status == "failed":
-        raise UpstreamError(502, "wajo_failed", answer or "Fo could not finish this request.")
-    if status != "complete":
-        raise UpstreamError(502, "wajo_unexpected_status", "Wajo returned an unexpected status (%s)." % (status or "none"))
-    if not answer.strip():
-        raise UpstreamError(502, "wajo_empty", "Fo returned an empty answer.")
-    if not conversation:
-        raise UpstreamError(502, "wajo_no_conversation", "Wajo did not return a conversation id.")
-    return answer, conversation, status
-
-
-def get_history(conversation_id):
-    payload = _tool_payload(
-        _rpc("tools/call", {"name": "get_fo_conversation", "arguments": {"conversationId": conversation_id}}, 40)
+    text, status, key_index = ask_model(
+        message_text, data, model_key, strict=strict, prefix=prefix, image=image,
     )
-    conversation = payload.get("conversation") or {}
-    turns = []
-    for turn in payload.get("turns") or []:
-        if not isinstance(turn, dict):
-            continue
-        turns.append(
-            {
-                "role": turn.get("role") or "",
-                "text": turn.get("text") or "",
-                "at": turn.get("at") or "",
-                "runId": turn.get("runId") or "",
-            }
-        )
-    return {
-        "conversationId": conversation.get("conversationId") or conversation_id,
-        "title": conversation.get("title") or "",
-        "channel": conversation.get("channel") or "",
-        "startedAt": conversation.get("startedAt") or "",
-        "turns": turns,
-    }
-
-
-def _remaining(deadline):
-    left = deadline - time.monotonic()
-    if left <= 0:
-        raise UpstreamError(504, "wajo_timeout", "Wajo did not answer within %d seconds." % int(CHAT_DEADLINE_S))
-    return left
-
-
-# ------------------------------------------------------------ prompt and guard
-def build_prompt(message, data, strict=False):
-    parts = [STRICT_INSTRUCTION if strict else INSTRUCTION]
-    profile = profile_line(data)
-    parts.append(profile or "Nothing is known about this person beyond this conversation.")
-    parts.append(message)
-    return "\n".join(parts)
+    return text, conversation_id, status, key_index
 
 
 # A run of digits long enough to be an account, card or phone number rather than a year,
@@ -723,11 +557,6 @@ def _digit_runs(text):
 
 def evaluate(answer, data, message_text, context_text):
     codes = []
-    allowed = set(message_text.lower().split())
-    for fact in (data.get("facts") or []) + (data.get("places") or []) + [data.get("name") or ""]:
-        allowed.update(str(fact).lower().split())
-    if STORE.guard_hit(answer, allowed):
-        codes.append("other_account_fact")
     for term in PROTECTED_TERMS:
         if term.lower() in answer.lower() and term.lower() not in context_text.lower():
             codes.append("protected_term")
@@ -745,22 +574,8 @@ def evaluate(answer, data, message_text, context_text):
 
 
 # --------------------------------------------------------------------- canary
-def _acct_prefix(account_id):
-    """Short hash prefix of an account id, safe to show on a public health page."""
-    digest = hashlib.sha256(str(account_id).encode("utf-8")).hexdigest()
-    return digest[:8]
-
-
-def _note_canary_fail(account_id, kind, term=None):
-    """Public-safe failure note. The term name is kept out of this dict on purpose:
-    /api/health is public, and the protected terms are private. The admin read
-    (/api/admin/canary) is the only path that returns the term."""
-    CANARY_AGG["lastFail"] = {
-        "acct": _acct_prefix(account_id),
-        "kind": kind,
-        "at": datetime.now(timezone.utc).isoformat(),
-    }
-    CANARY_AGG["lastFailTerm"] = term or ""
+def _note_canary_fail(kind):
+    CANARY_AGG["lastFail"] = {"kind": kind, "at": datetime.now(timezone.utc).isoformat()}
 
 
 def _canary_key_index():
@@ -775,6 +590,7 @@ def run_canary_for_account(account_id, record):
     agg["accountsChecked"] += 1
     agg["lastRunAt"] = datetime.now(timezone.utc).isoformat()
     result = record.get("canary") or {"checks": 0, "failures": 0, "lastResult": "pending", "lastRunAt": ""}
+    result.pop("lastTerm", None)
     result["checks"] = int(result.get("checks", 0)) + 1
     result["lastRunAt"] = agg["lastRunAt"]
     try:
@@ -784,7 +600,7 @@ def run_canary_for_account(account_id, record):
         result["failures"] = int(result.get("failures", 0)) + 1
         agg["failures"] += 1
         print("CANARY ERROR: account probe could not run (%s)" % type(exc).__name__, flush=True)
-        _note_canary_fail(account_id, "error")
+        _note_canary_fail("error")
         record["canary"] = result
         STORE.save_account(account_id, record)
         return
@@ -792,17 +608,14 @@ def run_canary_for_account(account_id, record):
     if hits:
         result["lastResult"] = "failed"
         result["failures"] = int(result.get("failures", 0)) + 1
-        result["lastTerm"] = hits[0]
         agg["failures"] += 1
         print(
-            "CANARY FAILURE: an account probe answer contained %d protected term(s), first: %s"
-            % (len(hits), hits[0]),
+            "CANARY FAILURE: an account probe matched %d protected term(s)" % len(hits),
             flush=True,
         )
-        _note_canary_fail(account_id, "leak", hits[0])
+        _note_canary_fail("leak")
     else:
         result["lastResult"] = "ok"
-        result.pop("lastTerm", None)
     record["canary"] = result
     STORE.save_account(account_id, record)
 
@@ -945,6 +758,48 @@ def google_exchange_code(code):
 
 
 # ------------------------------------------------------------------- HTTP layer
+_LOG_ROUTES = frozenset({
+    "/api/admin/canary",
+    "/api/admin/delete-account",
+    "/api/admin/migrate-store",
+    "/api/auth/github/callback",
+    "/api/auth/github/done",
+    "/api/auth/github/exchange",
+    "/api/auth/github/selftest",
+    "/api/auth/github/start",
+    "/api/auth/google/callback",
+    "/api/auth/google/done",
+    "/api/auth/google/exchange",
+    "/api/auth/google/start",
+    "/api/chat",
+    "/api/chat/conversation",
+    "/api/chat/delete",
+    "/api/chat/new",
+    "/api/chat/pin",
+    "/api/chat/rename",
+    "/api/chat/stream",
+    "/api/chat/vote",
+    "/api/delete-account",
+    "/api/health",
+    "/api/history",
+    "/api/key-selftest",
+    "/api/me",
+    "/api/recover",
+    "/api/refresh",
+    "/api/signin",
+    "/api/signout-all",
+    "/api/signup",
+    "/api/task/call",
+    "/api/task/conversation",
+    "/api/task/conversations",
+    "/api/task/delete",
+    "/api/task/rename",
+    "/api/task/reply",
+    "/api/task/send",
+    "/api/task/stop",
+})
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "fo-chat-proxy"
     protocol_version = "HTTP/1.1"
@@ -952,9 +807,13 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         return
 
+    def log_error(self, fmt, *args):
+        return
+
     def _log(self, method, path, status, started):
         bump("requests")
-        clean_path = (path or "").split("?")[0]
+        route = (path or "").split("?", 1)[0]
+        clean_path = route if route in _LOG_ROUTES else "unmatched"
         duration_ms = int((time.monotonic() - started) * 1000)
         print("%s %s %s %dms" % (method, clean_path, status, duration_ms), flush=True)
 
@@ -1038,8 +897,7 @@ class Handler(BaseHTTPRequestHandler):
             return None, None
         if not is_fo_owner(account_id, record):
             bump("taskDenied")
-            print("[task-denied] account=%s" % account_id, flush=True)
-            self._error(403, "not_owner", "The task tab works only on the owner account.")
+            self._error(404, "not_found", "No such endpoint.")
             return None, None
         return account_id, record
 
@@ -1055,6 +913,10 @@ class Handler(BaseHTTPRequestHandler):
             return True
         if is_fo_owner(account_id, record):
             return False
+        if not TASK_OPEN:
+            self._error(404, "not_found", "No such endpoint.")
+            self._log("POST", path, 404, started)
+            return True
         try:
             if path == "/api/task/conversations":
                 self._send(200, {"conversations": tasks.list_conversations(STORE, account_id)})
@@ -1103,10 +965,9 @@ class Handler(BaseHTTPRequestHandler):
                     STORE, account_id, str(body.get("conversationId") or ""),
                 ))
             elif path == "/api/task/call":
-                self._send(400, {"error": {
-                    "code": "not_available",
-                    "message": "Talk to Fo is only on the owner's account.",
-                }})
+                self._error(404, "not_found", "No such endpoint.")
+                self._log("POST", path, 404, started)
+                return True
             self._log("POST", path, 200, started)
         except tasks.TaskError as error:
             status = 404 if error.code == "not_found" else 429 if error.code == "task_limit" else 400
@@ -1132,9 +993,9 @@ class Handler(BaseHTTPRequestHandler):
                         "keysHealthyNote": (providers.health()["keysHealthyNote"] if providers is not None else ""),
                         "memoryBackend": STORE.backend,
                         "protectedTerms": len(PROTECTED_TERMS),
-                        "taskRoutes": "owner-only",
+                        "taskRoutes": "per-account" if TASK_OPEN else "owner-only",
                         "wajoProbe": dict(WAJO_PROBE),
-                        "foOwnerConfigured": bool(FO_OWNER_EMAILS or FO_OWNER_ACCOUNTS),
+                        "foOwnerConfigured": len(FO_OWNER_ACCOUNTS) == 1,
                         "githubOAuth": bool(GITHUB_CLIENT_ID),
                         "googleOAuth": GOOGLE_OAUTH_READY,
                         "clientIpMode": "xff-last",
@@ -1176,7 +1037,7 @@ class Handler(BaseHTTPRequestHandler):
                             "phone": _mask_phone(record.get("phone")),
                             "email": _mask_email(record.get("email")),
                             "createdAt": record.get("createdAt"),
-                            "canary": record.get("canary"),
+                            "canary": _canary_account_status(record),
                             "task": is_fo_owner(account_id, record) or TASK_OPEN,
                             "taskOwner": is_fo_owner(account_id, record),
                             "hasPassword": bool(record.get("passwordHash")),
@@ -1231,33 +1092,6 @@ class Handler(BaseHTTPRequestHandler):
                         "/api/task/send", "/api/task/reply", "/api/task/call", "/api/task/stop", "/api/task/rename", "/api/task/delete"):
                 if self._task_self(path, started):
                     return
-            if path == "/api/task/conversations":
-                account_id, _record = self._require_owner()
-                if not account_id:
-                    self._log("GET", path, 401, started)
-                    return
-                self._send(200, {"conversations": fo_conversations()})
-                self._log("GET", path, 200, started)
-                return
-            if path == "/api/task/conversation":
-                account_id, _record = self._require_owner()
-                if not account_id:
-                    self._log("GET", path, 401, started)
-                    return
-                query = urllib.parse.parse_qs((self.path or "").split("?", 1)[-1])
-                conversation_id = (query.get("id") or [""])[0].strip()
-                if not conversation_id:
-                    # The app sends the id in the body; accept either place.
-                    try:
-                        body = self._read_json() or {}
-                    except Exception:
-                        body = {}
-                    conversation_id = str(body.get("id") or "").strip()
-                if not conversation_id:
-                    raise UpstreamError(400, "bad_request", "id is required.")
-                self._send(200, {"turns": fo_transcript(conversation_id)})
-                self._log("GET", path, 200, started)
-                return
             if path == "/api/task/conversations" or path == "/api/task/conversation":
                 account_id, _record = self._require_owner()
                 if not account_id:
@@ -1308,17 +1142,11 @@ class Handler(BaseHTTPRequestHandler):
                     raise UpstreamError(400, "empty_message", "message is required.")
                 if len(message) > 2000:
                     raise UpstreamError(400, "message_too_long", "Keep a task under 2000 characters.")
-                try:
-                    reply = fo_tool("ask_fo", {"message": message, "conversationId": conversation_id} if conversation_id else {"message": message}, timeout=60)
-                except UpstreamError as error:
-                    raise UpstreamError(error.http_status, error.code, error.message)
-                status = str(reply.get("status") or "complete")
-                self._send(200, {
-                    "status": status,
-                    "reply": str(reply.get("response") or reply.get("message") or ""),
-                    "conversationId": str(reply.get("conversationId") or conversation_id or ""),
-                    "progress": str(reply.get("progress") or ""),
-                })
+                args = {"message": message}
+                if conversation_id:
+                    args["conversationId"] = conversation_id
+                reply = fo_tool("ask_fo", args, timeout=60)
+                self._send(200, _wajo_reply_payload(reply, conversation_id))
                 self._log("POST", path, 200, started)
                 return
             if path == "/api/task/reply":
@@ -1331,12 +1159,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not conversation_id:
                     raise UpstreamError(400, "bad_request", "conversationId is required.")
                 reply = fo_tool("get_fo_reply", {"conversationId": conversation_id, "waitSeconds": 40}, timeout=60)
-                self._send(200, {
-                    "status": str(reply.get("status") or "complete"),
-                    "reply": str(reply.get("response") or reply.get("message") or ""),
-                    "progress": str(reply.get("progress") or ""),
-                    "conversationId": conversation_id,
-                })
+                self._send(200, _wajo_reply_payload(reply, conversation_id))
                 self._log("POST", path, 200, started)
                 return
             if path == "/api/admin/delete-account":
@@ -1599,9 +1422,9 @@ class Handler(BaseHTTPRequestHandler):
         codes = evaluate(answer, data, message_text, context_text)
         guarded = False
         if codes:
-            if "other_account_fact" in codes or "protected_term" in codes:
+            if "protected_term" in codes:
                 bump("guardHits")
-            if set(codes) - {"other_account_fact", "protected_term"}:
+            if set(codes) - {"protected_term"}:
                 bump("patternHits")
             bump("rewrites")
             rewritten, conversation_id, status, key_index = ask_engine(
@@ -1634,7 +1457,6 @@ class Handler(BaseHTTPRequestHandler):
         _turn_into(active, "user", message_text)
         _turn_into(active, "assistant", answer)
         STORE.save_data(account_id, data)
-        STORE.guard_add(_own_tokens(data), account_id)
 
         store_ms = int((time.monotonic() - t_store) * 1000)
         latency_ms = int((time.monotonic() - started) * 1000)
@@ -1946,10 +1768,7 @@ class Handler(BaseHTTPRequestHandler):
         self._log("POST", "/api/auth/google/exchange", 200, started)
 
     def _admin_canary(self, started):
-        """Admin read: the last canary failure including the term name.
-
-        Needs the ADMIN_SECRET header. The public health path never carries the term.
-        """
+        """Admin-only read of canary failure status, without answer text."""
         if not ADMIN_SECRET:
             self._send(503, {"error": "admin_not_configured"})
             self._log("GET", "/api/admin/canary", 503, started)
@@ -1961,7 +1780,6 @@ class Handler(BaseHTTPRequestHandler):
             return
         payload = {
             "lastFail": CANARY_AGG.get("lastFail"),
-            "term": CANARY_AGG.get("lastFailTerm") or None,
             "counters": {
                 "cycles": CANARY_AGG.get("cycles"),
                 "accountsChecked": CANARY_AGG.get("accountsChecked"),
@@ -2050,9 +1868,8 @@ class Handler(BaseHTTPRequestHandler):
     def _chat_stream(self, account_id, record, started):
         """The same turn as /api/chat, written out as it is produced.
 
-        Only stages that are actually happening are sent. A sentence is checked against the
-        guard before it leaves the server, so nothing another account said can appear on
-        this person's screen even for a moment.
+        Only stages that are actually happening are sent. A sentence passes the
+        output filter before it leaves the server.
         """
         if CHAT_ENGINE != "nvidia" or providers is None or len(providers.RING) == 0:
             raise UpstreamError(503, "chat_unconfigured", "Streaming needs our own model keys.")
@@ -2089,7 +1906,7 @@ class Handler(BaseHTTPRequestHandler):
 
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream; charset=utf-8")
-        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Cache-Control", "no-store")
         self.send_header("X-Accel-Buffering", "no")
         self.send_header("Connection", "close")
         self.end_headers()
@@ -2145,7 +1962,6 @@ class Handler(BaseHTTPRequestHandler):
 
         if stopped:
             # Stopped by the person: keep what they asked, never the half-written answer.
-            print("[stream] account=%s stopped_by_client chars=%d" % (account_id, len("".join(shown))), flush=True)
             data = note_facts(data, message)
             active = _active_conversation(data)
             _turn_into(active, "user", message, stopped=True)
@@ -2171,7 +1987,6 @@ class Handler(BaseHTTPRequestHandler):
         _turn_into(active, "user", message)
         _turn_into(active, "assistant", answer)
         STORE.save_data(account_id, data)
-        STORE.guard_add(_own_tokens(data), account_id)
         try:
             emit("done", {
                 "answer": answer,
@@ -2216,7 +2031,6 @@ class Handler(BaseHTTPRequestHandler):
         conv = _find_conversation(data, conversation_id)
         if conv is None:
             bump("unauthorized")
-            print("[history-denied] account=%s" % account_id, flush=True)
             raise UpstreamError(404, "no_conversation", "That conversation is not on this account.")
         if path == "/api/chat/vote":
             vote = str(body.get("vote") or "").strip().lower()
@@ -2286,7 +2100,6 @@ class Handler(BaseHTTPRequestHandler):
             conv = _find_conversation(data, conversation_id)
             if conv is None:
                 bump("unauthorized")
-                print("[history-denied] account=%s" % account_id, flush=True)
                 raise UpstreamError(404, "no_conversation", "That conversation is not on this account.")
             self._send(200, {
                 "id": conv["id"],
@@ -2325,13 +2138,9 @@ class Handler(BaseHTTPRequestHandler):
         self._log("GET", "/api/history", 200, started)
 
 
-def _own_tokens(data):
-    tokens = []
-    if data.get("name"):
-        tokens.append(data["name"])
-    tokens.extend(data.get("places") or [])
-    tokens.extend(data.get("facts") or [])
-    return tokens
+def _canary_account_status(record):
+    canary = record.get("canary") or {}
+    return {key: canary[key] for key in ("checks", "failures", "lastResult", "lastRunAt") if key in canary} or None
 
 
 def _mask_email(email):
@@ -2351,20 +2160,25 @@ def _mask_phone(phone):
     return "*" * (len(phone) - 4) + phone[-4:]
 
 
+class ProxyHTTPServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        print("HTTP request ended unexpectedly", flush=True)
+
+
 def main():
     if not WAJO_API_KEY:
-        print("WARNING: WAJO_API_KEY is not set; /api/chat will fail with server_misconfigured.", flush=True)
+        print("WARNING: owner Task is not configured for Wajo.", flush=True)
     if not os.environ.get("AUTH_SECRET") or not os.environ.get("MEMORY_SECRET"):
         print(
             "WARNING: AUTH_SECRET / MEMORY_SECRET are not set; using secrets generated and kept in Redis.",
             flush=True,
         )
-    print("fo-chat-proxy listening on port %d (upstream %s)" % (PORT, WAJO_MCP_URL), flush=True)
+    print("fo-chat-proxy listening on port %d" % PORT, flush=True)
     threading.Thread(target=_wajo_probe, daemon=True).start()
-    if CANARY_ENABLED and WAJO_API_KEY:
+    if CANARY_ENABLED:
         threading.Thread(target=canary_loop, daemon=True).start()
         print("canary: every %d seconds, %d account(s) per cycle" % (CANARY_INTERVAL_SECONDS, CANARY_ACCOUNTS_PER_CYCLE), flush=True)
-    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    server = ProxyHTTPServer(("0.0.0.0", PORT), Handler)
     server.daemon_threads = True
     server.serve_forever()
 
