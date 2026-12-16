@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -34,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -44,11 +46,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -109,30 +114,58 @@ private fun App() {
     remember { ModelChoice.key = TokenStore.model(context); true }
     var taskEnabled by remember { mutableStateOf(false) }
     var taskOwner by remember { mutableStateOf(false) }
-    var inTask by remember { mutableStateOf(false) }
+    var route by remember { mutableStateOf(DaxRoute.HOME) }
     var openChatId by remember { mutableStateOf<String?>(null) }
     var openTaskId by remember { mutableStateOf<String?>(null) }
+    var openTaskTitle by remember { mutableStateOf("") }
     var pendingTask by remember { mutableStateOf<String?>(null) }
     var hasPassword by remember { mutableStateOf(true) }
     var voiceOnEntry by remember { mutableStateOf(false) }
     var pickOnEntry by remember { mutableStateOf(false) }
     var pendingMessage by remember { mutableStateOf<String?>(null) }
-    var inChat by remember { mutableStateOf(false) }
     var pendingSignup by remember { mutableStateOf<SignupResult?>(null) }
     var githubBusy by remember { mutableStateOf(false) }
     var forgot by remember { mutableStateOf(false) }
     var githubError by remember { mutableStateOf<String?>(null) }
+    var accessRefresh by remember { mutableIntStateOf(0) }
 
-    // The Task tab acts on the owner's own Fo account, so only the owner's account sees it.
-    LaunchedEffect(signedIn) {
-        if (!signedIn) {
-            taskEnabled = false
-            return@LaunchedEffect
+    fun goHome() {
+        route = DaxRoute.HOME
+        openChatId = null
+        openTaskId = null
+        openTaskTitle = ""
+        pendingTask = null
+        pendingMessage = null
+        voiceOnEntry = false
+        pickOnEntry = false
+    }
+
+    fun signedOut() {
+        goHome()
+        taskEnabled = false
+        taskOwner = false
+        hasPassword = true
+        signedIn = false
+    }
+
+    // Recheck when a signed-in app returns to the foreground, not on a polling timer.
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(lifecycle, signedIn) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) accessRefresh++
         }
+        if (signedIn) lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    // The API owns the rollout decision. Never enter a Task route just because a row exists.
+    LaunchedEffect(signedIn, accessRefresh) {
+        if (!signedIn) return@LaunchedEffect
         val result = withContext(Dispatchers.IO) { Api.taskAllowed(context) }
         if (result is ApiResult.Ok) {
             taskEnabled = result.value.task
-            taskOwner = result.value.taskOwner
+            taskOwner = result.value.task && result.value.taskOwner
+            if (!taskEnabled && route == DaxRoute.TASK) goHome()
             hasPassword = result.value.hasPassword
             if (result.value.accountId.isNotBlank()) TokenStore.setAccountId(context, result.value.accountId)
         }
@@ -155,6 +188,8 @@ private fun App() {
     }
 
     val signup = pendingSignup
+    val visibleRoute = route.visibleWith(taskEnabled)
+    BackHandler(enabled = signedIn && visibleRoute != DaxRoute.HOME) { goHome() }
     when {
         signup != null -> RecoveryCodeScreen(
             result = signup,
@@ -163,45 +198,46 @@ private fun App() {
                 signedIn = true
             },
         )
-        signedIn && !inChat -> FadeIn {
+        signedIn && visibleRoute == DaxRoute.HOME -> FadeIn {
             HomeScreen(
-                onStart = { inChat = true },
-                onOpenChat = { inChat = true },
+                onStart = { route = DaxRoute.CHAT },
+                onOpenChat = { chatId -> openChatId = chatId; route = DaxRoute.CHAT },
                 onOpenConversation = { chat ->
-                    if (ThreadList.opensTaskThread(chat)) {
-                        openTaskId = chat.id
-                        inTask = true
-                    } else {
-                        openChatId = chat.id
-                        inChat = true
+                    when (DaxRoute.forThread(chat, taskEnabled)) {
+                        DaxRoute.TASK -> { openTaskId = chat.id; openTaskTitle = chat.title; route = DaxRoute.TASK }
+                        DaxRoute.CHAT -> { openChatId = chat.id; route = DaxRoute.CHAT }
+                        DaxRoute.HOME -> Unit
                     }
                 },
-                onSignedOut = { signedIn = false; inChat = false },
+                onSignedOut = { signedOut() },
                 taskEnabled = taskEnabled,
                 hasPassword = hasPassword,
-                onVoiceStart = { voiceOnEntry = true; inChat = true },
-                onPickStart = { pickOnEntry = true; inChat = true },
-                onSendText = { text -> pendingMessage = text; inChat = true },
-                onSendTask = { text -> pendingTask = text; inTask = true },
+                onVoiceStart = { voiceOnEntry = true; route = DaxRoute.CHAT },
+                onPickStart = { pickOnEntry = true; route = DaxRoute.CHAT },
+                onSendText = { text -> pendingMessage = text; route = DaxRoute.CHAT },
+                onSendTask = { text ->
+                    if (taskEnabled) { pendingTask = text; route = DaxRoute.TASK }
+                },
                 greetingName = TokenStore.email(context)
                     ?.substringBefore("@")
                     ?.replaceFirstChar { it.uppercase() }
                     .orEmpty(),
             )
         }
-        signedIn && inTask -> FadeIn { TaskThreadState(
+        signedIn && visibleRoute == DaxRoute.TASK -> FadeIn { TaskThreadState(
             owner = taskOwner,
             initialMessage = pendingTask,
             onInitialHandled = { pendingTask = null },
-            onExit = { inTask = false },
+            onExit = { goHome() },
             openConversationId = openTaskId,
-            onOpened = { openTaskId = null },
+            openConversationTitle = openTaskTitle,
+            onOpened = { openTaskId = null; openTaskTitle = "" },
         ) }
         signedIn -> FadeIn { ChatSession(
             openConversationId = openChatId,
             onOpened = { openChatId = null },
-            onExit = { inChat = false },
-            onSignedOut = { signedIn = false; inChat = false },
+            onExit = { goHome() },
+            onSignedOut = { signedOut() },
             startVoice = voiceOnEntry,
             onVoiceHandled = { voiceOnEntry = false },
             startPick = pickOnEntry,
