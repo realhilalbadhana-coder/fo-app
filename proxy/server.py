@@ -79,6 +79,28 @@ def is_fo_owner(account_id, record):
 TASK_OPEN = os.environ.get("TASK_OPEN", "1").strip() != "0"
 
 STARTED_AT = time.time()
+
+# A read-only check that Wajo answers with this server's key: one list_agents call, no
+# writes, no user data beyond a count. It is what /api/health reports as wajoProbe.
+WAJO_PROBE = {"ok": None, "agents": None, "at": "", "error": ""}
+
+
+def _wajo_probe():
+    global WAJO_PROBE
+    if not WAJO_API_KEY:
+        WAJO_PROBE = {"ok": False, "agents": None, "at": "", "error": "no_key"}
+        return
+    try:
+        data = fo_tool("list_agents", {}, timeout=25)
+        agents = data.get("agents") if isinstance(data, dict) else None
+        WAJO_PROBE = {
+            "ok": True,
+            "agents": len(agents) if isinstance(agents, list) else None,
+            "at": _now_iso(),
+            "error": "",
+        }
+    except Exception as exc:
+        WAJO_PROBE = {"ok": False, "agents": None, "at": _now_iso(), "error": type(exc).__name__}
 STORE = Store()
 
 
@@ -1110,6 +1132,7 @@ class Handler(BaseHTTPRequestHandler):
                         "memoryBackend": STORE.backend,
                         "protectedTerms": len(PROTECTED_TERMS),
                         "taskRoutes": "owner-only",
+                        "wajoProbe": dict(WAJO_PROBE),
                         "foOwnerConfigured": bool(FO_OWNER_EMAILS or FO_OWNER_ACCOUNTS),
                         "githubOAuth": bool(GITHUB_CLIENT_ID),
                         "googleOAuth": GOOGLE_OAUTH_READY,
@@ -2335,6 +2358,7 @@ def main():
             flush=True,
         )
     print("fo-chat-proxy listening on port %d (upstream %s)" % (PORT, WAJO_MCP_URL), flush=True)
+    threading.Thread(target=_wajo_probe, daemon=True).start()
     if CANARY_ENABLED and WAJO_API_KEY:
         threading.Thread(target=canary_loop, daemon=True).start()
         print("canary: every %d seconds, %d account(s) per cycle" % (CANARY_INTERVAL_SECONDS, CANARY_ACCOUNTS_PER_CYCLE), flush=True)
