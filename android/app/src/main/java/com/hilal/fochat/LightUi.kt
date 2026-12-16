@@ -187,7 +187,7 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
                     .then(
                         if (active) {
                             Modifier
-                                .shadow(8.dp, RoundedCornerShape(50), ambientColor = Color(0x141F2A3A), spotColor = Color(0x141F2A3A))
+                                .shadow(8.dp, RoundedCornerShape(50), ambientColor = Color(0x0A16243A), spotColor = Color(0x0A16243A))
                                 .background(Light.white, RoundedCornerShape(50))
                         } else {
                             Modifier
@@ -229,7 +229,7 @@ fun Composer(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(18.dp, RoundedCornerShape(50), ambientColor = Color(0x1A1F2A3A), spotColor = Color(0x1A1F2A3A))
+            .shadow(20.dp, RoundedCornerShape(50), ambientColor = Color(0x0F16243A), spotColor = Color(0x1A16243A))
             .background(Light.white, RoundedCornerShape(50))
             .heightIn(min = 64.dp)
             .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -420,7 +420,7 @@ fun InputField(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .shadow(20.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
+            .shadow(20.dp, RoundedCornerShape(50), ambientColor = Color(0x0F16243A), spotColor = Color(0x1A16243A))
             .background(Light.white, RoundedCornerShape(50))
             .heightIn(min = 56.dp)
             .padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
