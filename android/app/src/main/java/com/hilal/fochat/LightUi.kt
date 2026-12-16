@@ -1,5 +1,6 @@
 package com.hilal.fochat
 
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -255,7 +256,31 @@ fun Composer(
             IconButtonTint(AIcons.more, "More options", Light.ink, 22, onClick = onMore)
             Spacer(Modifier.width(2.dp))
         }
-        if (busy) {
+        // The trailing control morphs between stop, voice and send instead of swapping, so the
+        // corner of the bar never blinks.
+        val trailing = when {
+            busy -> "stop"
+            value.isBlank() -> "voice"
+            else -> "send"
+        }
+        androidx.compose.animation.AnimatedContent(
+            targetState = trailing,
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(160)) +
+                    androidx.compose.animation.scaleIn(
+                        animationSpec = androidx.compose.animation.core.tween(160),
+                        initialScale = 0.8f,
+                    )) togetherWith
+                    (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) +
+                        androidx.compose.animation.scaleOut(
+                            animationSpec = androidx.compose.animation.core.tween(120),
+                            targetScale = 0.8f,
+                        ))
+            },
+            label = "trailing",
+        ) { state ->
+            when (state) {
+                "stop" -> {
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -266,7 +291,8 @@ fun Composer(
             ) {
                 AIcon(AIcons.stop, contentDescription = "Stop the answer", tint = Light.white, size = 22.dp)
             }
-        } else if (value.isBlank()) {
+                }
+                "voice" -> {
             if (onVoice != null) {
                 IconButtonTint(AIcons.mic, "Voice input", Light.ink, 22, onClick = onVoice)
                 Spacer(Modifier.width(6.dp))
@@ -297,7 +323,8 @@ fun Composer(
                     }
                 }
             }
-        } else {
+                }
+                else -> {
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -307,6 +334,8 @@ fun Composer(
                 contentAlignment = Alignment.Center,
             ) {
                 AIcon(AIcons.arrowUp, contentDescription = "Send", tint = Light.white, size = 22.dp)
+            }
+                }
             }
         }
     }
