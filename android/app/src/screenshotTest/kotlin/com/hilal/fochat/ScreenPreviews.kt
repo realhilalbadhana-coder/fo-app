@@ -2,6 +2,7 @@ package com.hilal.fochat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -311,6 +312,29 @@ fun RefTaskEmpty() {
 @Composable
 fun RefChatKeyboard() {
     HomeScreen(greetingName = "Hilal", taskEnabled = true, keyboardUp = true)
+}
+
+@Preview(name = "ref-composer", widthDp = 360, heightDp = 140, showBackground = true)
+@Composable
+fun RefComposerOnly() {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Light.chatRefBottom, Light.chatRefBottom)),
+            ),
+    ) {
+        RefComposer(
+            value = "",
+            onValueChange = {},
+            placeholder = "Ask anything",
+            onPlus = {},
+            onMic = {},
+            onWave = {},
+            onSend = {},
+            modifier = Modifier.padding(horizontal = 40.dp),
+        )
+    }
 }
 
 @Preview(name = "settings-393", widthDp = 393, heightDp = 852, showBackground = true)
