@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -89,14 +90,45 @@ fun RefComposer(
     modifier: Modifier = Modifier,
 ) {
     val tap = rememberTapHaptic()
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 68.dp)
-            .shadow(26.dp, RoundedCornerShape(50), ambientColor = Color(0x0D1F2A3A), spotColor = Color(0x0D1F2A3A))
-            .background(Light.white, RoundedCornerShape(50))
-            .padding(start = 16.dp, end = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Box(modifier.fillMaxWidth()) {
+        // The reference's shadow, drawn rather than left to elevation: two very soft layers
+        // sitting mostly under the bar, so it renders the same everywhere and can be checked.
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(start = 0.dp, end = 0.dp, top = 0.dp, bottom = 0.dp)
+                .offset(y = 2.dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color(0x1416243A),
+                        0.22f to Color(0x2416243A),
+                        0.55f to Color(0x1616243A),
+                        1.0f to Color(0x0016243A),
+                    ),
+                ),
+        )
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(start = 8.dp, end = 8.dp, top = 24.dp, bottom = 0.dp)
+                .offset(y = 14.dp)
+                .clip(RoundedCornerShape(50))
+                .background(
+                    Brush.verticalGradient(
+                        0.0f to Color(0x00000000),
+                        0.5f to Color(0x0E16243A),
+                        1.0f to Color(0x00000000),
+                    ),
+                ),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 68.dp)
+                .background(Light.white, RoundedCornerShape(50))
+                .padding(start = 16.dp, end = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onPlus != null) {
             Box(
@@ -106,13 +138,13 @@ fun RefComposer(
                     .pressable { tap(); onPlus() },
                 contentAlignment = Alignment.Center,
             ) {
-                RefIcon(RefIcons.plus, "Add a picture", size = 24.dp)
+                RefIcon(RefIcons.plus, "Add a picture", size = 21.dp)
             }
             Spacer(Modifier.width(2.dp))
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty() && placeholder.isNotEmpty()) {
-                Text(placeholder, color = Light.refPlaceholder, fontSize = 17.sp)
+                Text(placeholder, color = Light.refPlaceholder, fontSize = 16.sp)
             }
             BasicTextField(
                 value = value,
@@ -129,12 +161,12 @@ fun RefComposer(
                 .pressable { tap(); onMic() },
             contentAlignment = Alignment.Center,
         ) {
-            RefIcon(RefIcons.mic, "Dictate", size = 24.dp)
+            RefIcon(RefIcons.mic, "Dictate", size = 20.dp)
         }
         Spacer(Modifier.width(4.dp))
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(44.dp)
                 .clip(CircleShape)
                 .background(if (value.isBlank() && !busy) Light.waveCircle else Light.accent)
                 .pressable {
@@ -149,11 +181,12 @@ fun RefComposer(
         ) {
             when {
                 busy -> AIcon(AIcons.stop, contentDescription = "Stop the answer", tint = Light.white, size = 22.dp)
-                value.isBlank() -> RefIcon(RefIcons.waveform, "Speak", size = 22.dp)
+                value.isBlank() -> RefIcon(RefIcons.waveform, "Speak", size = 19.dp)
                 else -> AIcon(AIcons.arrowUp, contentDescription = "Send", tint = Light.white, size = 22.dp)
             }
         }
     }
+}
 }
 
 /**
