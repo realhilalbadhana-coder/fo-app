@@ -1211,37 +1211,6 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/recover":
                 self._recover(started)
                 return
-            if path == "/api/admin/lookup":
-                # TEMPORARY: removed right after the owner id is bound.
-                expected = os.environ.get("LOOKUP_TOKEN", "").strip()
-                given = str(self.headers.get("X-Lookup-Token") or "").strip()
-                if not expected or not hmac.compare_digest(given, expected):
-                    self._error(403, "forbidden", "No.")
-                    self._log("POST", path, 403, started)
-                    return
-                body = self._read_json() or {}
-                kind, identity = identity_of({"email": body.get("email")}) if body.get("email") else (None, None)
-                out = {"match": None, "recent": []}
-                if kind == "email":
-                    aid, rec = STORE.account_by_email(identity)
-                    if aid:
-                        out["match"] = {"id": aid, "createdAt": (rec or {}).get("createdAt")}
-                if not out["match"]:
-                    rows = []
-                    for aid in STORE.account_ids(limit=60):
-                        rec = STORE.account(aid) or {}
-                        rows.append({
-                            "id": aid,
-                            "createdAt": rec.get("createdAt"),
-                            "email": _mask_email(rec.get("email")),
-                            "hasPhone": bool(rec.get("phone")),
-                            "google": bool(rec.get("googleEmail")),
-                        })
-                    rows.sort(key=lambda r: r.get("createdAt") or "", reverse=True)
-                    out["recent"] = rows[:15]
-                self._send(200, out)
-                self._log("POST", path, 200, started)
-                return
             if path == "/api/admin/migrate-store":
                 expected = os.environ.get("MIGRATE_TOKEN", "").strip()
                 given = str(self.headers.get("X-Migrate-Token") or "").strip()
