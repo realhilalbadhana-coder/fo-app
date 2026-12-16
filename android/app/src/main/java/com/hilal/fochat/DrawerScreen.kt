@@ -75,7 +75,11 @@ fun DrawerPanel(
                 chats.forEach { chat ->
                     // Same icon for both kinds: the title says what it was, and the row
                     // does not imply a state it cannot know.
-                    DrawerRow(icon = AIcons.notebook, label = chat.title) { onOpenConversation(chat) }
+                    DrawerRow(
+                        icon = AIcons.notebook,
+                        label = chat.title,
+                        pinned = chat.pinned,
+                    ) { onOpenConversation(chat) }
                 }
                 Spacer(Modifier.height(22.dp))
             } else if (chatsNote != null) {
@@ -131,6 +135,7 @@ private fun DrawerRow(
     @DrawableRes icon: Int,
     label: String,
     faded: Boolean = false,
+    pinned: Boolean = false,
     onClick: () -> Unit,
 ) {
     val tint = if (faded) Light.textSecondary else Light.ink
@@ -144,6 +149,14 @@ private fun DrawerRow(
     ) {
         Box(Modifier.width(30.dp), contentAlignment = Alignment.CenterStart) {
             AIcon(icon, contentDescription = null, tint = tint, size = 24.dp)
+        }
+        if (pinned) {
+            androidx.compose.material3.Icon(
+                imageVector = RefPin,
+                contentDescription = "Pinned",
+                tint = Light.textSecondary,
+                modifier = Modifier.padding(end = 6.dp).size(15.dp),
+            )
         }
         Text(
             label,
