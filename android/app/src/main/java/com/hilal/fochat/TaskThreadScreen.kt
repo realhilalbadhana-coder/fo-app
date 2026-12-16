@@ -58,16 +58,17 @@ fun TaskThreadScreen(
     draft: String = "",
     onDraftChange: (String) -> Unit = {},
     onSend: () -> Unit = {},
-    onStop: () -> Unit = {},
+    onStop: (() -> Unit)? = null,
     onBack: () -> Unit = {},
-    onNewTask: () -> Unit = {},
+    onNewTask: (() -> Unit)? = null,
     emptyLine: String = "",
+    composerPrompt: String = "Tell Asterion what to do",
     activityLine: String = "",
     footnote: String? = null,
     keyboardInset: Dp = 0.dp,
     title: String = "Task",
-    onRename: (String) -> Unit = {},
-    onDelete: () -> Unit = {},
+    onRename: ((String) -> Unit)? = null,
+    onDelete: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
@@ -152,25 +153,28 @@ fun TaskThreadScreen(
                 value = draft,
                 onValueChange = onDraftChange,
                 onSend = onSend,
-                placeholder = "Tell Asterion what to do",
+                placeholder = composerPrompt,
                 busy = thinking,
                 onStop = onStop,
                 modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = keyboardInset),
             )
             Spacer(Modifier.height(22.dp))
         }
-        ThreadTopBar(modelName = title, onBack = onBack, onNewChat = onNewTask, onMore = { menu = true })
-        Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 52.dp)) {
+        val canManage = onRename != null || onDelete != null
+        ThreadTopBar(
+            modelName = title,
+            onBack = onBack,
+            backLabel = "Back to home",
+            onNewChat = onNewTask,
+            onMore = if (canManage) ({ menu = true }) else null,
+        )
+        if (canManage) Box(Modifier.align(Alignment.TopEnd).padding(top = 6.dp, end = 52.dp)) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                DropdownMenuItem(
-                    text = { Text("New task", color = Light.ink, fontSize = 15.sp) },
-                    onClick = { menu = false; onNewTask() },
-                )
-                DropdownMenuItem(
+                if (onRename != null) DropdownMenuItem(
                     text = { Text("Rename this task", color = Light.ink, fontSize = 15.sp) },
                     onClick = { menu = false; renaming = true },
                 )
-                DropdownMenuItem(
+                if (onDelete != null) DropdownMenuItem(
                     text = { Text("Delete this task", color = Light.ink, fontSize = 15.sp) },
                     onClick = { menu = false; deleting = true },
                 )
@@ -183,7 +187,7 @@ fun TaskThreadScreen(
                 initial = title,
                 placeholder = "Name this task",
                 onCancel = { renaming = false },
-                onSave = { renaming = false; onRename(it) },
+                onSave = { renaming = false; onRename?.invoke(it) },
             )
         }
         if (deleting) {
@@ -193,7 +197,7 @@ fun TaskThreadScreen(
                 body = "The whole task and its transcript are removed from your account. This cannot be undone.",
                 confirmLabel = "Delete",
                 onCancel = { deleting = false },
-                onConfirm = { deleting = false; onDelete() },
+                onConfirm = { deleting = false; onDelete?.invoke() },
             )
         }
     }
@@ -213,6 +217,7 @@ fun TaskThreadState(
     onInitialHandled: () -> Unit = {},
     onExit: () -> Unit = {},
     openConversationId: String? = null,
+    openConversationTitle: String = "",
     onOpened: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -226,6 +231,7 @@ fun TaskThreadState(
     var stopping by remember { mutableStateOf(false) }
     var footnoteNote by remember { mutableStateOf<String?>(null) }
     var titleText by remember { mutableStateOf("Task") }
+    val openingTranscript = openConversationId != null
 
     fun finishWith(text: String, isError: Boolean, markStopped: Boolean) {
         val body = if (markStopped && !text.contains("(stopped)")) "$text\n\n(stopped)" else text
@@ -236,6 +242,25 @@ fun TaskThreadState(
         activity = ""
     }
 
+    fun useTerminal(value: TaskReply) {
+        val text = when {
+            value.status == "stopped" -> ThreadList.stoppedText(value.reply)
+            value.status == "failed" && value.error.isNotBlank() -> value.error
+            value.reply.isNotBlank() -> value.reply
+            else -> "The task ended without an answer."
+        }
+        finishWith(text, isError = value.status == "failed", markStopped = value.status == "stopped")
+    }
+
+    fun resetThread() {
+        messages = emptyList()
+        conversationId = null
+        TokenStore.setTaskConversation(context, null)
+        draft = ""
+        titleText = "Task"
+        footnoteNote = null
+    }
+
     fun poll(id: String) {
         scope.launch {
             var rounds = 0
@@ -243,14 +268,9 @@ fun TaskThreadState(
                 when (val result = withContext(Dispatchers.IO) { Api.taskReply(context, id) }) {
                     is ApiResult.Ok -> {
                         val value = result.value
-                        activity = value.progress
+                        activity = if (stopping && value.status == "working") "Stopping" else value.progress
                         if (value.status != "working") {
-                            val text = when {
-                                value.status == "stopped" -> ThreadList.stoppedText(value.reply)
-                                value.reply.isNotBlank() -> value.reply
-                                else -> "The task ended without an answer."
-                            }
-                            finishWith(text, isError = value.status == "failed", markStopped = value.status == "stopped")
+                            useTerminal(value)
                             return@launch
                         }
                     }
@@ -268,19 +288,26 @@ fun TaskThreadState(
 
     fun send() {
         val text = draft.trim()
-        if (text.isEmpty() || running) return
+        if (text.isEmpty() || running || openingTranscript) return
         draft = ""
         messages = messages + ThreadMessage(fromUser = true, text = text)
         running = true
         stopping = false
-        activity = "Planning"
+        activity = "Sending"
         footnoteNote = null
         scope.launch {
             when (val result = withContext(Dispatchers.IO) { Api.taskSend(context, text, conversationId) }) {
                 is ApiResult.Ok -> {
-                    conversationId = result.value.conversationId
-                    TokenStore.setTaskConversation(context, result.value.conversationId)
-                    poll(result.value.conversationId)
+                    val value = result.value
+                    val id = value.conversationId.takeIf { it.isNotBlank() } ?: conversationId
+                    conversationId = id
+                    TokenStore.setTaskConversation(context, id)
+                    activity = value.progress
+                    when {
+                        value.status != "working" -> useTerminal(value)
+                        id != null -> poll(id)
+                        else -> finishWith("The server did not return a task to follow.", isError = true, markStopped = false)
+                    }
                 }
                 is ApiResult.Failure -> finishWith(result.message, isError = true, markStopped = false)
             }
@@ -289,7 +316,7 @@ fun TaskThreadState(
 
     fun stop() {
         val id = conversationId ?: return
-        if (!running || stopping) return
+        if (owner || !running || stopping) return
         stopping = true
         activity = "Stopping"
         scope.launch {
@@ -305,13 +332,28 @@ fun TaskThreadState(
 
     LaunchedEffect(openConversationId) {
         val id = openConversationId ?: return@LaunchedEffect
-        when (val result = withContext(Dispatchers.IO) { Api.taskTranscript(context, id) }) {
+        when (val result = withContext(Dispatchers.IO) { Api.taskTranscriptState(context, id) }) {
             is ApiResult.Ok -> {
-                messages = result.value
-                    .filter { it.text.isNotBlank() }
-                    .map { ThreadMessage(fromUser = it.role == "user", text = it.text) }
+                messages = result.value.turns.map { turn ->
+                    ThreadMessage(
+                        fromUser = turn.role == "user",
+                        text = if (turn.stopped) ThreadList.stoppedText(turn.text) else turn.text,
+                    )
+                }
+                when {
+                    result.value.status == "stopped" && result.value.turns.none { it.stopped } ->
+                        messages = messages + ThreadMessage(fromUser = false, text = ThreadList.stoppedText(""))
+                    result.value.status == "failed" && result.value.error.isNotBlank() ->
+                        messages = messages + ThreadMessage(fromUser = false, text = result.value.error, isError = true)
+                }
                 conversationId = id
+                titleText = openConversationTitle.ifBlank { "Task" }
                 TokenStore.setTaskConversation(context, id)
+                if (result.value.status == "working") {
+                    running = true
+                    activity = result.value.progress
+                    poll(id)
+                }
             }
             is ApiResult.Failure -> {
                 messages = messages + ThreadMessage(fromUser = false, text = result.message, isError = true)
@@ -330,22 +372,21 @@ fun TaskThreadState(
 
     TaskThreadScreen(
         messages = messages,
-        thinking = running,
+        thinking = running || openingTranscript,
         stage = if (activity.isBlank()) null else "working",
         streamingText = streamingText,
         draft = draft,
         onDraftChange = { draft = it },
         onSend = { send() },
-        onStop = { stop() },
-        activityLine = if (running) ThreadList.activityLine(activity) else "",
-        onBack = onExit,
-        onNewTask = {
-            if (!running) {
-                messages = emptyList()
-                conversationId = null
-                draft = ""
-            }
+        onStop = if (!owner && running && !stopping && conversationId != null) ({ stop() }) else null,
+        activityLine = when {
+            openingTranscript -> "Opening\u2026"
+            running -> ThreadList.activityLine(activity)
+            else -> ""
         },
+        composerPrompt = if (owner) "Tell Fo what to do" else "Tell Asterion what to do",
+        onBack = onExit,
+        onNewTask = if (!owner && !running && !openingTranscript) ({ resetThread() }) else null,
         emptyLine = if (owner) {
             "Tell Fo what to do."
         } else {
@@ -353,25 +394,25 @@ fun TaskThreadState(
         },
         footnote = footnoteNote ?: if (owner) "Runs on your Fo account." else "Runs on this account only.",
         title = titleText,
-        onRename = { newTitle ->
-            val id = conversationId
-            if (id != null) {
-                titleText = newTitle
-                scope.launch { withContext(Dispatchers.IO) { Api.taskRename(context, id, newTitle) } }
-            }
-        },
-        onDelete = {
-            val id = conversationId
-            if (id != null) {
+        onRename = if (!owner && !running && conversationId != null) ({ newTitle ->
+            conversationId?.let { id ->
                 scope.launch {
-                    val result = withContext(Dispatchers.IO) { Api.taskDelete(context, id) }
-                    if (result is ApiResult.Ok) {
-                        messages = emptyList()
-                        conversationId = null
-                        titleText = "Task"
+                    when (val result = withContext(Dispatchers.IO) { Api.taskRename(context, id, newTitle) }) {
+                        is ApiResult.Ok -> { titleText = result.value; footnoteNote = null }
+                        is ApiResult.Failure -> footnoteNote = result.message
                     }
                 }
             }
-        },
+        }) else null,
+        onDelete = if (!owner && !running && conversationId != null) ({
+            conversationId?.let { id ->
+                scope.launch {
+                    when (val result = withContext(Dispatchers.IO) { Api.taskDelete(context, id) }) {
+                        is ApiResult.Ok -> resetThread()
+                        is ApiResult.Failure -> footnoteNote = result.message
+                    }
+                }
+            }
+        }) else null,
     )
 }
