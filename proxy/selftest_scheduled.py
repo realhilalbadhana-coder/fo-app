@@ -21,7 +21,8 @@ def main():
         import fakeredis
         redis = fakeredis.FakeRedis(decode_responses=True)
     server.STORE._client = redis; server.STORE.backend = 'redis'
-    server.NOTEBOOKS_ENABLED = True; server.SCHEDULES_ENABLED = True; server.TICK_SECRET = SECRET
+    server.NOTEBOOKS_ENABLED = True; server.SCHEDULES_ENABLED = True
+    server.TICK_SECRET = ''
     server._execute_scheduled = lambda account_id, row: (ran.append((account_id, row['id'])), 'conv_fixture')[1]
     http = server.ProxyHTTPServer(('127.0.0.1', 0), server.Handler)
     threading.Thread(target=http.serve_forever, daemon=True).start()
@@ -49,7 +50,11 @@ def main():
     try:
         a, aid = signup('sched-a'); b, bid = signup('sched-b')
         check('me advertises scheduled', call('/api/me', token=a)[0] == 200)
-        check('tick without the secret is refused', tick(secret='wrong')[0] == 401)
+        check('anonymous tick is allowed and answers counts only', tick(secret=None)[0] == 200 and set(tick()[1]) == {'claimed', 'ran'})
+        server.TICK_SECRET = 'local-tick-secret'
+        check('a wrong secret is refused when one is configured', tick(secret='wrong')[0] == 401)
+        server.TICK_SECRET = ''
+        check('an anonymous tick still works when no secret is set', tick()[0] == 200)
         soon = (datetime.now(timezone.utc) + timedelta(minutes=30)).isoformat()
         past = (datetime.now(timezone.utc) - timedelta(minutes=5)).isoformat()
         check('past time is refused', call('/api/scheduled/create', {'title': 'x', 'prompt': 'p', 'runAt': past}, a)[0] == 400)
