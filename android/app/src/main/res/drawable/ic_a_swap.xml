@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Google Material Icons, Apache License 2.0. Source: github.com/google/material-design-icons
-     src/action/swap_horiz/materialiconsoutlined/24px.svg. Do not edit by hand. -->
+<!-- Material Symbols, Apache License 2.0. Source: github.com/google/material-design-icons
+     symbols/web/swap_horiz/materialsymbolsoutlined/swap_horiz_24px.svg (outlined, weight 400, optical size 24).
+     Do not edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
-    android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#FF000000" android:pathData="M6.99 11L3 15l3.99 4v-3H14v-2H6.99v-3zM21 9l-3.99-4v3H10v2h7.01v3L21 9z"/>
+    android:viewportWidth="960" android:viewportHeight="960">
+    <group android:translateY="960">
+        <path android:fillColor="#FF000000" android:pathData="M280-160 80-360l200-200 56 57-103 103h287v80H233l103 103-56 57Zm400-240-56-57 103-103H440v-80h287L624-743l56-57 200 200-200 200Z"/>
+    </group>
 </vector>
