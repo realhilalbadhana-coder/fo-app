@@ -803,6 +803,29 @@ object Api {
         readTaskTranscript(context, conversationId)
     }
 
+    /**
+     * A task message that carries the text of a page he opened himself. The server treats it as
+     * evidence, which is the honest route for portals that refuse our own fetch.
+     */
+    fun taskSendWithPage(
+        context: Context,
+        message: String,
+        pageUrl: String,
+        pageText: String,
+        conversationId: String?,
+    ): ApiResult<TaskReply> = guard {
+        val body = JSONObject().put("message", message).put("pageText", pageText).put("pageUrl", pageUrl)
+        if (!conversationId.isNullOrBlank()) body.put("conversationId", conversationId)
+        val json = authed(context, "/api/task/send", body, timeoutMs = 75_000)
+        TaskReply(
+            status = json.optString("status", "complete"),
+            reply = json.optString("reply"),
+            progress = json.optString("progress"),
+            conversationId = json.optString("conversationId"),
+            error = json.optString("error"),
+        )
+    }
+
     fun taskSend(context: Context, message: String, conversationId: String?): ApiResult<TaskReply> = guard {
         val body = JSONObject().put("message", message)
         if (!conversationId.isNullOrBlank()) body.put("conversationId", conversationId)
