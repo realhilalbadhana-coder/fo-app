@@ -49,6 +49,7 @@ internal fun SettingsDetail(
     onClose: () -> Unit,
     onChanged: () -> Unit,
     onTheme: (String) -> Unit,
+    onPrefs: (String, Boolean) -> Unit = { _, _ -> },
     onSignedOut: () -> Unit,
     onBusy: (Boolean) -> Unit,
     onNotice: (String?) -> Unit,
@@ -162,17 +163,33 @@ internal fun SettingsDetail(
                 SettingsPanel.THEME -> {
                     Light.themeNames.forEach { (key, label) ->
                         Row(Modifier.fillMaxWidth().heightIn(min = 46.dp).pressable { onTheme(key) }, verticalAlignment = Alignment.CenterVertically) {
-                            Text(label, color = Light.ink, fontSize = 15.sp, modifier = Modifier.weight(1f))
-                            if ((data?.theme ?: "warm") == key) AIcon(AIcons.tick, tint = Light.accent, size = 18.dp)
+                            Column(Modifier.weight(1f)) {
+                                Text(label, color = Light.ink, fontSize = 15.sp)
+                                if (key == "system") Text("Follows your phone's light and dark setting", color = Light.textSecondary, fontSize = 12.sp)
+                            }
+                            if ((data?.theme ?: "system") == key) AIcon(AIcons.tick, tint = Light.accent, size = 18.dp)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                     Text("The theme is saved on your account, so it is the same on every phone you sign in on.", color = Light.textSecondary, fontSize = 12.sp)
                 }
                 SettingsPanel.VOICE -> {
-                    Text("Voice reads answers aloud with your phone's own speech engine. The switch in the list turns the speaker button on or off.", color = Light.textSecondary, fontSize = 13.sp, lineHeight = 19.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Action("Read a sample aloud") { onNotice("Answers read aloud when you tap the speaker under a reply.") }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Read answers aloud", color = Light.ink, fontSize = 15.sp)
+                            Text("Uses your phone's own speech engine.", color = Light.textSecondary, fontSize = 12.sp)
+                        }
+                        androidx.compose.material3.Switch(
+                            checked = data?.prefs?.get("speakAnswers") == true,
+                            onCheckedChange = { on -> onPrefs("speakAnswers", on); onChanged() },
+                            colors = androidx.compose.material3.SwitchDefaults.colors(
+                                checkedThumbColor = Light.white, checkedTrackColor = Light.accent,
+                                uncheckedThumbColor = Light.white, uncheckedTrackColor = Light.hairline,
+                            ),
+                        )
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Text("When it is on, a speaker button appears under each reply and reads it out. When it is off, the button is hidden rather than doing nothing.", color = Light.textSecondary, fontSize = 13.sp, lineHeight = 19.sp)
                 }
                 SettingsPanel.BROWSER -> {
                     Text("When this is on, a Task opens pages you name and answers from what they actually say.", color = Light.textSecondary, fontSize = 13.sp, lineHeight = 19.sp)
