@@ -561,3 +561,41 @@ fun OwnerTaskWorking() {
         title = "Task",
     )
 }
+
+private val paletteReviewInsets = androidx.compose.foundation.layout.PaddingValues(top = 24.dp, bottom = 26.dp)
+private val paletteReviewTurns = listOf(
+    ThreadMessage(fromUser = true, text = "Give me a short weekend packing list."),
+    ThreadMessage(fromUser = false, text = "Pack a change of clothes, a light layer, toiletries, a charger, and any medication you need.", turnIndex = 1),
+)
+
+@Preview(name = "warm-home-review", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun WarmHomeReview() {
+    HomeScreen(taskEnabled = true, greetingName = "Hilal", simulatedInsets = paletteReviewInsets)
+}
+
+@Preview(name = "warm-thread-review", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun WarmThreadReview() {
+    ChatThreadScreen(messages = paletteReviewTurns, showInitialTurnsImmediately = true, onAttach = {}, onSpeak = {}, onRetry = {}, draft = "Keep it short", simulatedInsets = paletteReviewInsets)
+}
+
+@Preview(name = "warm-menu-review", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun WarmMenuReview() {
+    ChatThreadScreen(messages = paletteReviewTurns, showInitialTurnsImmediately = true, onAttach = {}, onSpeak = {}, onRetry = {}, startMenuOpen = true, simulatedInsets = paletteReviewInsets)
+}
+
+@Preview(name = "warm-drawer-review", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun WarmDrawerReview() {
+    DrawerPanel(
+        simulatedInsets = androidx.compose.foundation.layout.PaddingValues(top = 26.dp, bottom = 35.dp),
+        chats = listOf(
+            ChatSummary("preview_1", "Plan how to ask for a repair date", "", 2, isTask = true),
+            ChatSummary("preview_2", "Explain Python list comprehensions", "", 2, isTask = false),
+            ChatSummary("preview_3", "Weekend packing list", "", 2, isTask = false),
+            ChatSummary("preview_4", "Keep my CV to one page", "", 2, isTask = false),
+        ),
+    )
+}
