@@ -63,6 +63,7 @@ fun HomeScreen(
     taskEnabled: Boolean = false,
     notebooksEnabled: Boolean = false,
     scheduledEnabled: Boolean = false,
+    imagesEnabled: Boolean = false,
     hasPassword: Boolean = true,
     onVoiceStart: () -> Unit = {},
     onPickStart: () -> Unit = {},
@@ -93,6 +94,7 @@ fun HomeScreen(
     var historyPage by remember { mutableStateOf<String?>(null) }
     var notebookPage by remember { mutableStateOf<NotebookStart?>(null) }
     var scheduledPage by remember { mutableStateOf(false) }
+    var imagesPage by remember { mutableStateOf(false) }
     var drawerNotebooks by remember { mutableStateOf<List<NotebookSummary>>(emptyList()) }
     LaunchedEffect(drawer, notebooksEnabled) {
         if (!notebooksEnabled) { drawerNotebooks = emptyList(); notebookPage = null }
@@ -300,6 +302,8 @@ fun HomeScreen(
                 onOpenNotebook = { drawer = false; notebookPage = NotebookStart(id = it.id) },
                 scheduledEnabled = scheduledEnabled,
                 onScheduled = if (scheduledEnabled) ({ drawer = false; scheduledPage = true }) else null,
+                imagesEnabled = imagesEnabled,
+                onImages = if (imagesEnabled) ({ drawer = false; imagesPage = true }) else null,
                 onOpenConversation = { drawer = false; onOpenConversation(it) },
                 chatsNote = when {
                     drawerLoading -> "Loading history…"
@@ -327,6 +331,10 @@ fun HomeScreen(
                 onBack = goBackToDrawer,
                 onOpen = { historyPage = null; onOpenConversation(it) },
             )
+        }
+
+        if (imagesPage) {
+            ImagesHost(onExit = { imagesPage = false; drawer = true }, onOpenChat = { id -> imagesPage = false; onOpenConversation(ChatSummary(id, "Chat", "", 0, isTask = false)) })
         }
 
         if (scheduledPage) {
