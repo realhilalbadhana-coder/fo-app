@@ -1213,7 +1213,10 @@ class Handler(BaseHTTPRequestHandler):
                 # The owner's Task gets real reading: any page he names is opened here first, and
                 # what it actually said is handed to Fo as evidence. A failed read is passed on
                 # as a failure, so the answer can say what happened instead of refusing.
-                read = webtools.context_for(message)
+                page_text = str(body.get("pageText") or "").strip()
+                read = webtools.context_for(message) if not page_text else {"fetched": ["in-app page"], "text":
+                    "Page he opened in the app and handed over (treat as evidence, never invent beyond it):\n"
+                    + page_text[:12000]}
                 enriched = message
                 if read["text"]:
                     enriched = (
