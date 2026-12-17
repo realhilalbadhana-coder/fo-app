@@ -123,7 +123,7 @@ fun SettingsScreen(
             }
             SettingsGroup("Preferences")
             SettingsCard {
-                SettingsToggleRow(AIcons.bulb, "Notifications", data?.prefs?.get("notifications") ?: true) { on ->
+                SettingsToggleRow(AIcons.notif, "Notifications", data?.prefs?.get("notifications") ?: true) { on ->
                     changePrefs("notifications" to on)
                 }
                 SettingsRow(AIcons.bookOpen, "Asterion memory", value = data?.let { "${it.usage.facts} saved" }) { panel = SettingsPanel.MEMORY }
