@@ -358,9 +358,9 @@ def _execute_scheduled(account_id, row):
     """One scheduled run: the same model path as chat, saved as a real conversation."""
     if providers is None or len(providers.RING) == 0:
         raise RuntimeError("No model keys are configured.")
+    if STORE.account(account_id) is None:
+        raise RuntimeError("That account no longer exists.")
     data = STORE.data(account_id)
-    if not data:
-        raise RuntimeError("Account data is gone.")
     message = str(row.get("prompt") or "").strip()
     context_text = " ".join([message, profile_line(data), " ".join(data.get("facts") or [])])
     answer = providers.chat(model_messages(message, data), "auto", max_tokens=MAX_ANSWER_TOKENS, timeout=45)
