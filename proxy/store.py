@@ -49,6 +49,7 @@ class Store:
         self._client = None
         self._local = {}
         self._feature_lock = threading.RLock()
+        self.prefix = PREFIX
         if REDIS_URL:
             try:
                 self._client = redis.from_url(
@@ -485,6 +486,77 @@ class Store:
                 self._delete(key)
             return result
 
+    # ------------------------------------------------------ private schedules
+    def _schedule_key_name(self, account_id):
+        return "%s:scheduled:%s" % (PREFIX, account_id)
+
+    def _schedule_codec(self, account_id):
+        return AESGCM(self._data_key(account_id)), ("scheduled:" + account_id).encode()
+
+    def read_schedules(self, account_id):
+        codec, aad = self._schedule_codec(account_id)
+        return self._decode_notebooks(self._get(self._schedule_key_name(account_id)), codec, aad)
+
+    def update_schedules(self, account_id, edit):
+        key = self._schedule_key_name(account_id)
+        account_key = self._acct_key(account_id)
+        codec, aad = self._schedule_codec(account_id)
+        if self._client is not None:
+            for _ in range(8):
+                with self._client.pipeline() as tx:
+                    try:
+                        tx.watch(account_key, key)
+                        if not tx.exists(account_key):
+                            raise KeyError("Account is no longer active.")
+                        rows = self._decode_notebooks(tx.get(key), codec, aad)
+                        result = edit(rows)
+                        tx.multi()
+                        if rows:
+                            tx.set(key, self._encode_notebooks(rows, codec, aad), ex=TTL_SECONDS * 12)
+                        else:
+                            tx.delete(key)
+                        tx.execute()
+                        return result
+                    except redis.exceptions.WatchError:
+                        continue
+            raise RuntimeError("Concurrent schedule edits. Retry.")
+        with self._feature_lock:
+            if not self._get(account_key):
+                raise KeyError("Account is no longer active.")
+            rows = self._decode_notebooks(self._get(key), codec, aad)
+            result = edit(rows)
+            if rows:
+                self._set(key, self._encode_notebooks(rows, codec, aad), ttl=TTL_SECONDS * 12)
+            else:
+                self._delete(key)
+            return result
+
+    def due_add(self, account_id, ident, when):
+        member = "%s:%s" % (account_id, ident)
+        if self._client is not None:
+            self._client.zadd(self.prefix + ":scheduled-due", {member: float(when)})
+        else:
+            self._local.setdefault(self.prefix + ":scheduled-due", {})[member] = float(when)
+
+    def due_drop(self, account_id, ident):
+        member = "%s:%s" % (account_id, ident)
+        if self._client is not None:
+            self._client.zrem(self.prefix + ":scheduled-due", member)
+        else:
+            self._local.get(self.prefix + ":scheduled-due", {}).pop(member, None)
+
+    def due_pop(self, when, limit):
+        """The due index holds only account ids, run ids and times, never a prompt or an answer."""
+        key = self.prefix + ":scheduled-due"
+        if self._client is not None:
+            members = self._client.zrangebyscore(key, "-inf", float(when), start=0, num=limit)
+            return [member for member in members if self._client.zrem(key, member)]
+        rows = self._local.get(key, {})
+        ready = sorted((score, member) for member, score in rows.items() if score <= when)[:limit]
+        for _, member in ready:
+            rows.pop(member, None)
+        return [member for _, member in ready]
+
     # ------------------------------------------------------------- guard index
     def _guard_key(self):
         return "%s:guard" % PREFIX
@@ -525,8 +597,11 @@ class Store:
         else:
             self._local.pop(own_guard, None)
         with self._feature_lock:
+            for row in (self.read_schedules(account_id) or {}).values():
+                self.due_drop(account_id, row.get("id") or "")
             self._delete(self._acct_key(account_id))
             self._delete(self._notebook_key_name(account_id))
+            self._delete(self._schedule_key_name(account_id))
         self._delete(self._data_key_name(account_id))
         self._delete(self._refresh_key(account_id))
         if phone:
