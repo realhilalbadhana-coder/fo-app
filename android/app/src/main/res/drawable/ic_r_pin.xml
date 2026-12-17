@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Material Symbols Rounded, Apache License 2.0. Source: github.com/google/material-design-icons
-     symbols/web/push_pin/materialsymbolsrounded/push_pin_wght300_24px.svg (rounded, weight 300, optical size 24).
+     symbols/web/push_pin/materialsymbolsrounded/push_pin_24px.svg (rounded, weight 400, optical size 24).
      Do not edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
-    android:viewportWidth="960" android:viewportHeight="960">
-    <group android:translateY="960">
-        <path android:fillColor="#FF000000" android:pathData="m15.5 12.2 1.8 1.8v1.5h-4.55V21l-.75.75-.75-.75v-5.5H6.7V14l1.8-1.8V5h-1V3.5h9V5h-1ZM8.85 14h6.3L14 12.85V5h-4v7.85ZM12 14Z"/>
-    </group>
+    android:width="20dp" android:height="20dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+            <path android:fillColor="#FF000000" android:pathData="m16 12 2 2v2h-5v6l-1 1-1-1v-6H6v-2l2-2V5H7V3h10v2h-1Zm-7.15 2h6.3L14 12.85V5h-4v7.85ZM12 14Z"/>
 </vector>
