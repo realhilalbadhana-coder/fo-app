@@ -25,6 +25,12 @@ object ThreadList {
             .take(limit)
     }
 
+    /** Search only the titles already returned for this signed-in account. */
+    fun filterTitles(chats: List<ChatSummary>, query: String): List<ChatSummary> {
+        val words = query.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        return if (words.isEmpty()) chats else chats.filter { chat -> words.all { chat.title.contains(it, ignoreCase = true) } }
+    }
+
     /** Which thread a drawer row opens. A task row never opens a chat, whatever it is called. */
     fun opensTaskThread(chat: ChatSummary): Boolean = chat.isTask
 
