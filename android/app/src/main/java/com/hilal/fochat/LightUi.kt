@@ -74,7 +74,7 @@ fun LightPage(modifier: Modifier = Modifier, washStrength: Float = 1f, content: 
             modifier = Modifier
                 .fillMaxSize()
                 .drawBehind {
-                    // White at the top, one wide soft blue glow rising from the bottom centre.
+                    // Warm ivory at the top and a soft golden wash from below.
                     drawRect(
                         brush = Brush.verticalGradient(
                             0f to Light.gradTop,
@@ -192,7 +192,7 @@ fun Segmented(activeIndex: Int = 0, onSelect: (Int) -> Unit = {}) {
                     .then(
                         if (active) {
                             Modifier
-                                .shadow(8.dp, RoundedCornerShape(50), ambientColor = Color(0x0A16243A), spotColor = Color(0x0A16243A))
+                                .shadow(8.dp, RoundedCornerShape(50), ambientColor = Light.shadow, spotColor = Light.shadow)
                                 .background(Light.white, RoundedCornerShape(50))
                         } else {
                             Modifier
@@ -234,7 +234,7 @@ fun Composer(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .shadow(20.dp, RoundedCornerShape(50), ambientColor = Color(0x0F16243A), spotColor = Color(0x1A16243A))
+            .drawBehind { drawComposerGlow() }
             .background(Light.white, RoundedCornerShape(50))
             .heightIn(min = 64.dp)
             .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
@@ -306,7 +306,7 @@ fun Composer(
                         modifier = Modifier
                             .height(44.dp)
                             .clip(RoundedCornerShape(50))
-                            .background(Light.chipBlue)
+                            .background(Light.chipWarm)
                             .pressable { tap(); onVoice() }
                             .padding(horizontal = 16.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -320,7 +320,7 @@ fun Composer(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(Light.chipBlue)
+                            .background(Light.chipWarm)
                             .pressable { tap(); onVoice() },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -454,7 +454,7 @@ fun InputField(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp)
-            .shadow(20.dp, RoundedCornerShape(50), ambientColor = Color(0x0F16243A), spotColor = Color(0x1A16243A))
+            .drawBehind { drawComposerGlow() }
             .background(Light.white, RoundedCornerShape(50))
             .heightIn(min = 56.dp)
             .padding(start = 8.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
@@ -597,7 +597,7 @@ fun TextPromptPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(26.dp, RoundedCornerShape(28.dp), ambientColor = Color(0x24131B2B), spotColor = Color(0x24131B2B))
+                .shadow(26.dp, RoundedCornerShape(28.dp), ambientColor = Light.menuShadow, spotColor = Light.menuShadow)
                 .clip(RoundedCornerShape(28.dp))
                 .background(Light.white)
                 .padding(22.dp),
@@ -608,7 +608,7 @@ fun TextPromptPanel(
                 Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(Light.chipBlue.copy(alpha = 0.5f))
+                    .background(Light.chipWarm.copy(alpha = 0.5f))
                     .padding(horizontal = 16.dp, vertical = 14.dp),
             ) {
                 if (value.isEmpty()) {
@@ -665,7 +665,7 @@ fun ConfirmPanel(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(26.dp, RoundedCornerShape(28.dp), ambientColor = Color(0x24131B2B), spotColor = Color(0x24131B2B))
+                .shadow(26.dp, RoundedCornerShape(28.dp), ambientColor = Light.menuShadow, spotColor = Light.menuShadow)
                 .clip(RoundedCornerShape(28.dp))
                 .background(Light.white)
                 .padding(22.dp),
