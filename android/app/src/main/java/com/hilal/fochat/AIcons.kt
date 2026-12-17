@@ -47,6 +47,23 @@ object AIcons {
     @DrawableRes val arrowDown = R.drawable.ic_a_arrow_down
     @DrawableRes val bulb = R.drawable.ic_a_bulb
     @DrawableRes val notif = R.drawable.ic_a_notif
+    @DrawableRes val theme = R.drawable.ic_a_theme
+    @DrawableRes val avatar = R.drawable.ic_a_avatar
+    @DrawableRes val spark = R.drawable.ic_a_spark
+    @DrawableRes val upload = R.drawable.ic_a_upload
+    @DrawableRes val help = R.drawable.ic_a_help
+    @DrawableRes val history = R.drawable.ic_a_history
+    @DrawableRes val newChat = R.drawable.ic_a_newchat
+    @DrawableRes val images = R.drawable.ic_a_images
+    @DrawableRes val newNotebook = R.drawable.ic_a_newnotebook
+    @DrawableRes val pace = R.drawable.ic_a_pace
+    @DrawableRes val code = R.drawable.ic_a_code
+    @DrawableRes val keyboard = R.drawable.ic_a_keyboard
+    @DrawableRes val link = R.drawable.ic_a_link
+    @DrawableRes val feedback = R.drawable.ic_a_feedback
+    @DrawableRes val location = R.drawable.ic_a_location
+    @DrawableRes val gem = R.drawable.ic_a_gem
+
     @DrawableRes val pin = R.drawable.ic_a_pin
     @DrawableRes val pencilDotted = R.drawable.ic_a_pencil_dotted
     @DrawableRes val filter = R.drawable.ic_a_filter
