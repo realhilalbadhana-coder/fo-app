@@ -61,6 +61,7 @@ fun HomeScreen(
     onOpenConversation: (ChatSummary) -> Unit = {},
     onSignedOut: () -> Unit = {},
     taskEnabled: Boolean = false,
+    notebooksEnabled: Boolean = false,
     hasPassword: Boolean = true,
     onVoiceStart: () -> Unit = {},
     onPickStart: () -> Unit = {},
@@ -89,6 +90,15 @@ fun HomeScreen(
     var drawer by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
     var historyPage by remember { mutableStateOf<String?>(null) }
+    var notebookPage by remember { mutableStateOf<NotebookStart?>(null) }
+    var drawerNotebooks by remember { mutableStateOf<List<NotebookSummary>>(emptyList()) }
+    LaunchedEffect(drawer, notebooksEnabled) {
+        if (!notebooksEnabled) { drawerNotebooks = emptyList(); notebookPage = null }
+        if (drawer && notebooksEnabled) {
+            val res = withContext(Dispatchers.IO) { Api.notebookList(context) }
+            drawerNotebooks = (res as? ApiResult.Ok)?.value.orEmpty()
+        }
+    }
     var profile by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(startWithPicker) }
     var more by remember { mutableStateOf(false) }
@@ -282,6 +292,10 @@ fun HomeScreen(
         ) {
             DrawerPanel(
                 chats = visibleHistory,
+                notebooks = if (notebooksEnabled) drawerNotebooks else emptyList(),
+                onNewNotebook = if (notebooksEnabled) ({ drawer = false; notebookPage = NotebookStart(create = true) }) else null,
+                onAllNotebooks = if (notebooksEnabled) ({ drawer = false; notebookPage = NotebookStart() }) else null,
+                onOpenNotebook = { drawer = false; notebookPage = NotebookStart(id = it.id) },
                 onOpenConversation = { drawer = false; onOpenConversation(it) },
                 chatsNote = when {
                     drawerLoading -> "Loading history…"
@@ -308,6 +322,14 @@ fun HomeScreen(
                 note = drawerFailure,
                 onBack = goBackToDrawer,
                 onOpen = { historyPage = null; onOpenConversation(it) },
+            )
+        }
+
+        notebookPage?.let { page ->
+            NotebookWorkspace(
+                start = page,
+                onExit = { notebookPage = null; drawer = true },
+                onOpenChat = { notebookPage = null; onOpenConversation(it) },
             )
         }
 
