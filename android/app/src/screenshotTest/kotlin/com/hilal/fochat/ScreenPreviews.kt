@@ -715,7 +715,7 @@ fun SettingsUsagePreview() {
     Box(Modifier.fillMaxSize().background(Light.page), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
         SettingsDetail(
             panel = SettingsPanel.USAGE, data = settingsFixture, busy = false, hasPassword = true,
-            email = settingsFixture.email, onClose = {}, onChanged = {}, onTheme = {},
+            email = settingsFixture.email, onClose = {}, onChanged = {}, onTheme = {}, onPrefs = { _, _ -> },
             onSignedOut = {}, onBusy = {}, onNotice = {},
         )
     }
@@ -727,7 +727,7 @@ fun SettingsThemePreview() {
     Box(Modifier.fillMaxSize().background(Light.page), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
         SettingsDetail(
             panel = SettingsPanel.THEME, data = settingsFixture, busy = false, hasPassword = true,
-            email = settingsFixture.email, onClose = {}, onChanged = {}, onTheme = {},
+            email = settingsFixture.email, onClose = {}, onChanged = {}, onTheme = {}, onPrefs = { _, _ -> },
             onSignedOut = {}, onBusy = {}, onNotice = {},
         )
     }
