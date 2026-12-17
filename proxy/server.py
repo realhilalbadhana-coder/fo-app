@@ -25,6 +25,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import auth
 import notebooks
+import scheduled
 import tasks
 try:
     import providers
@@ -100,6 +101,8 @@ def _wajo_probe():
         WAJO_PROBE = {"ok": False}
 STORE = Store()
 NOTEBOOKS_ENABLED = STORE.backend == "redis"
+SCHEDULES_ENABLED = NOTEBOOKS_ENABLED
+TICK_SECRET = os.environ.get("TICK_SECRET", "").strip()
 
 
 class UpstreamError(Exception):
@@ -349,6 +352,30 @@ def _wajo_reply_payload(reply, conversation_id):
         "conversationId": str(reply.get("conversationId") or conversation_id or ""),
         "progress": str(reply.get("progress") or ""),
     }
+
+
+def _execute_scheduled(account_id, row):
+    """One scheduled run: the same model path as chat, saved as a real conversation."""
+    if providers is None or len(providers.RING) == 0:
+        raise RuntimeError("No model keys are configured.")
+    data = STORE.data(account_id)
+    if not data:
+        raise RuntimeError("Account data is gone.")
+    message = str(row.get("prompt") or "").strip()
+    context_text = " ".join([message, profile_line(data), " ".join(data.get("facts") or [])])
+    answer = providers.chat(model_messages(message, data), "auto", max_tokens=MAX_ANSWER_TOKENS, timeout=45)
+    answer = (answer or "").strip()
+    if not answer:
+        raise RuntimeError("The model returned nothing.")
+    if evaluate(answer, data, message, context_text):
+        bump("guardHits")
+        answer = REFUSAL_OTHER
+    conv = _new_conversation(data)
+    _turn_into(conv, "user", message)
+    _turn_into(conv, "assistant", answer)
+    data["activeConversationId"] = conv["id"]
+    STORE.save_data(account_id, data)
+    return conv["id"]
 
 
 def model_messages(message_text, data, strict=False, prefix=""):
@@ -810,7 +837,7 @@ _LOG_ROUTES = frozenset({
     "/api/task/reply",
     "/api/task/send",
     "/api/task/stop",
-}) | notebooks.PATHS
+}) | notebooks.PATHS | scheduled.PATHS | {scheduled.TICK_PATH}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1058,6 +1085,7 @@ class Handler(BaseHTTPRequestHandler):
                             "task": is_fo_owner(account_id, record) or local_task_enabled(account_id),
                             "taskOwner": is_fo_owner(account_id, record),
                             "notebooks": NOTEBOOKS_ENABLED,
+                            "scheduled": SCHEDULES_ENABLED,
                             "hasPassword": bool(record.get("passwordHash")),
                         },
                     )
@@ -1178,6 +1206,31 @@ class Handler(BaseHTTPRequestHandler):
                     raise UpstreamError(400, "bad_request", "conversationId is required.")
                 reply = fo_tool("get_fo_reply", {"conversationId": conversation_id, "waitSeconds": 40}, timeout=60)
                 self._send(200, _wajo_reply_payload(reply, conversation_id))
+                self._log("POST", path, 200, started)
+                return
+            if path == scheduled.TICK_PATH:
+                self._scheduled_tick(started)
+                return
+            if path in scheduled.PATHS:
+                account_id, _record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                if not SCHEDULES_ENABLED:
+                    raise UpstreamError(503, "scheduled_unavailable", "Scheduled runs are not available right now.")
+                body = self._read_json()
+                try:
+                    if path.endswith("/list"):
+                        result = {"runs": scheduled.list_rows(STORE, account_id)}
+                    elif path.endswith("/create"):
+                        result = {"run": scheduled.public(scheduled.create(STORE, account_id, body))}
+                    else:
+                        result = {"run": scheduled.public(scheduled.cancel(STORE, account_id, body))}
+                except scheduled.ScheduleError as err:
+                    raise UpstreamError(err.status, err.code, err.message) from None
+                except KeyError:
+                    raise UpstreamError(401, "invalid_token", "That session is no longer active.") from None
+                self._send(200, result)
                 self._log("POST", path, 200, started)
                 return
             if path in notebooks.PATHS:
@@ -1902,6 +1955,28 @@ class Handler(BaseHTTPRequestHandler):
         result = STORE.delete_account(account_id)
         self._send(200, {"deleted": True, "accountId": account_id, "result": result})
         self._log("POST", "/api/admin/delete-account", 200, started)
+
+    def _scheduled_tick(self, started):
+        """Called by a protected workflow. No session: the shared header is the only caller."""
+        supplied = (self.headers.get("X-Tick-Secret") or "").strip()
+        if not TICK_SECRET:
+            raise UpstreamError(503, "tick_unconfigured", "The tick secret is not set on this service.")
+        if not supplied or not hmac.compare_digest(supplied, TICK_SECRET):
+            bump("unauthorized")
+            raise UpstreamError(401, "unauthorized", "Bad tick secret.")
+        if not SCHEDULES_ENABLED:
+            raise UpstreamError(503, "scheduled_unavailable", "Scheduled runs are not available right now.")
+        claimed = scheduled.claim_due(STORE, limit=5)
+        ran = 0
+        for account_id, row in claimed:
+            try:
+                conversation_id = _execute_scheduled(account_id, row)
+                scheduled.finish(STORE, account_id, row["id"], True, conversation_id=conversation_id)
+                ran += 1
+            except Exception as error:
+                scheduled.finish(STORE, account_id, row["id"], False, error=type(error).__name__ + ": " + str(error))
+        self._send(200, {"claimed": len(claimed), "ran": ran})
+        self._log("POST", "/api/scheduled/tick", 200, started)
 
     def _chat_stream(self, account_id, record, started):
         """The same turn as /api/chat, written out as it is produced.
