@@ -1,7 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Material Icons, Apache License 2.0. Source: github.com/google/material-design-icons
+     src/navigation/arrow_upward/materialiconsoutlined/24px.svg. Do not edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:pathData="M12,19.5 V4.5 M5.5,11 L12,4.5 L18.5,11" android:strokeColor="#FF000000" android:strokeWidth="1.7"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:fillColor="@android:color/transparent" />
+    <path android:fillColor="#FF000000" android:pathData="M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z"/>
 </vector>
