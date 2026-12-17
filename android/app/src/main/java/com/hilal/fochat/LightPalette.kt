@@ -2,48 +2,44 @@ package com.hilal.fochat
 
 import androidx.compose.ui.graphics.Color
 
-/**
- * Light palette for the chat screens, read off the nine reference screenshots
- * (Dec 13 2026): near-white page, pale lavender-blue wash behind the hero,
- * one accent blue, near-black text. The dark auth screen keeps its own colours
- * in Palette.kt and is untouched by this file.
- */
+/** Warm ivory surfaces, layered champagne, amber light, and readable brown-black ink. */
 object Light {
-    val page = Color(0xFFFBFBFD)
-    val pageWash = Color(0xFFCFE2FD)
-    val glow = Color(0xFFBFD8FC)
-    val accent = Color(0xFF3B6DF6)
-    val accentTint = Color(0xFFE6EDFE)
-    val heading = Color(0xFF1A1D22)
-    val text = Color(0xFF23262C)
-    val textSecondary = Color(0xFF7A7F87)
-    val bubble = Color(0xFFEDEDF0)
-    val tile = Color(0xFFF3F5F9)
-    val iconWell = Color(0xFFF1F3F8)
-    val avatar = Color(0xFFE4E6EA)
-    val white = Color(0xFFFFFFFF)
-    val hairline = Color(0xFFE7E8EC)
-    val shadow = Color(0x0D101114)
+    val page = Color(0xFFFAF6EF)
+    val pageWash = Color(0xFFF2E8D9)
+    val glow = Color(0xFFF3D39F)
+    val composerGlow = Color(0xFFDA9D49)
+    val accent = Color(0xFF765022)
+    val accentTint = Color(0xFFF6E4C6)
+    val heading = Color(0xFF282019)
+    val text = Color(0xFF30261E)
+    val textSecondary = Color(0xFF655649)
+    val bubble = Color(0xFFF0E5D5)
+    val tile = Color(0xFFF5EDE2)
+    val iconWell = Color(0xFFF3EADD)
+    val avatar = Color(0xFFEBDECD)
+    val white = Color(0xFFFFFCF7)
+    val hairline = Color(0xFFE9DECE)
+    val shadow = Color(0x14614A31)
+    val raisedShadow = Color(0x20614A31)
+    val menuShadow = Color(0x2A614A31)
 
-    // ---- Rebuild, Dec 14 2026, read off his eight reference screenshots.
-    val gradTop = Color(0xFFF9F9F9)
-    val gradBottom = Color(0xFFC4E2FC)
-    val taskGradBottom = Color(0xFF9AA2FB)
-    // The reference screens, sampled from the three screenshots he sent.
-    // The reference bottoms, pulled 8% toward the top colour so the fall-off reads soft
-    // rather than saturated.
-    val chatRefBottom = Color(0xFFBEDFFD)
-    val taskRefBottom = Color(0xFF7EA2F5)
-    val waveCircle = Color(0xFFDAF1FF)
-    // Text and icon colours sampled from the same screenshots.
-    val refInk = Color(0xFF16171C)
-    val refPlaceholder = Color(0xFF808080)
-    val chatGradTop = Color(0xFFBFD9F2)
-    val chatGradBottom = Color(0xFFFFFFFF)
-    val ink = Color(0xFF1F1F1F)
-    val inkSoft = Color(0xFF5F6368)
-    val chipBlue = Color(0xFFD3E7FB)
-    val card = Color(0xFFFFFFFF)
-    val bubbleGrey = Color(0xFFEFEFF1)
-    val danger = Color(0xFFB3261E)
+    val gradTop = Color(0xFFFCF9F3)
+    val gradBottom = Color(0xFFF2E7D6)
+    val taskGradBottom = Color(0xFFEDDFCC)
+    val chatRefBottom = Color(0xFFF0E5D4)
+    val taskRefBottom = taskGradBottom
+    val waveCircle = Color(0xFFF7E5C8)
+    val sparkleLight = Color(0xFFFFE3A5)
+    val sparkleGold = Color(0xFFDCA451)
+    val sparkleAmber = Color(0xFFAA6C32)
+    val refInk = Color(0xFF272019)
+    val refPlaceholder = Color(0xFF665749)
+    val chatGradTop = Color(0xFFF4EBDD)
+    val chatGradBottom = page
+    val ink = Color(0xFF30261E)
+    val inkSoft = Color(0xFF625347)
+    val chipWarm = Color(0xFFF4E3CA)
+    val card = white
+    val bubbleGrey = Color(0xFFF0E5D5)
+    val danger = Color(0xFFA82D24)
 }
