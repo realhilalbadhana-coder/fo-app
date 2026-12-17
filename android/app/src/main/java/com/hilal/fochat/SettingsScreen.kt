@@ -132,7 +132,7 @@ fun SettingsScreen(
                 SettingsRow(AIcons.lineChart, "Model choice", value = ModelChoice.label) { onOpenModel() }
                 SettingsRow(
                     AIcons.moon, "Theme",
-                    value = Light.themeNames.firstOrNull { it.first == (data?.theme ?: "system") }?.second,
+                    value = Light.themeNames.firstOrNull { it.first == currentTheme(data) }?.second,
                 ) { panel = SettingsPanel.THEME }
                 SettingsRow(AIcons.speaker, "Voice") { panel = SettingsPanel.VOICE }
                 SettingsRow(AIcons.image, "Media") { onOpenImages() }
@@ -204,6 +204,12 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+/** One saved value drives both the row value and the tick, so the two can never disagree. */
+internal fun currentTheme(data: SettingsOverview?): String {
+    val saved = data?.theme
+    return if (saved != null && Light.themeNames.any { it.first == saved }) saved else "system"
 }
 
 /** True when the phone itself is in dark mode, which is what the System theme follows. */
