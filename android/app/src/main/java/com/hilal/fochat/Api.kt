@@ -92,7 +92,10 @@ class ChatStreamHandle {
 data class SignupResult(val accountId: String, val recoveryCode: String)
 
 /** What the server says about this account: may it see the Task tab, does it have a password. */
-data class AccountInfo(val task: Boolean, val hasPassword: Boolean, val accountId: String = "", val taskOwner: Boolean = false)
+data class AccountInfo(val task: Boolean, val hasPassword: Boolean, val accountId: String = "", val taskOwner: Boolean = false, val notebooks: Boolean = false)
+
+data class NotebookSummary(val id: String, val name: String, val count: Int = 0)
+data class OpenNotebook(val notebook: NotebookSummary, val chats: List<ChatSummary>)
 
 /** Talks to the proxy. The Wajo key never reaches this app. */
 object Api {
@@ -513,6 +516,7 @@ object Api {
             accountId = json.optString("accountId", ""),
             task = json.optBoolean("task", false),
             taskOwner = json.optBoolean("taskOwner", false),
+            notebooks = json.optBoolean("notebooks", false),
             hasPassword = json.optBoolean("hasPassword", true),
         )
     }
@@ -521,6 +525,54 @@ object Api {
         val token = TokenStore.access(context)
             ?: throw HttpError(401, "{\"error\":{\"message\":\"You are signed out.\"}}")
         return post(path, body, token, timeoutMs)
+    }
+
+    private fun notebookRow(obj: JSONObject) = NotebookSummary(
+        id = obj.getString("id"), name = obj.getString("name"), count = obj.optInt("count"),
+    )
+
+    private fun notebookRequest(context: Context, operation: String, body: JSONObject = JSONObject()): JSONObject {
+        val used = TokenStore.access(context) ?: throw HttpError(401, "{}")
+        val path = "/api/notebooks/$operation"
+        return try {
+            post(path, body, used, 18_000)
+        } catch (error: HttpError) {
+            if (error.code != 401 || !refresh(context)) throw error
+            post(path, body, TokenStore.access(context), 18_000)
+        }
+    }
+
+    fun notebookList(context: Context): ApiResult<List<NotebookSummary>> = guard {
+        val rows = notebookRequest(context, "list").getJSONArray("notebooks")
+        (0 until rows.length()).map { notebookRow(rows.getJSONObject(it)) }
+    }
+
+    fun notebookOpen(context: Context, id: String): ApiResult<OpenNotebook> = guard {
+        val result = notebookRequest(context, "open", JSONObject().put("id", id))
+        val rows = result.getJSONArray("chats")
+        OpenNotebook(notebookRow(result.getJSONObject("notebook")),
+            (0 until rows.length()).map {
+                val chat = rows.getJSONObject(it)
+                ChatSummary(chat.getString("id"), chat.optString("title", "New chat"), chat.optString("updatedAt"),
+                    chat.optInt("turnCount"), isTask = false, pinned = chat.optBoolean("pinned"))
+            })
+    }
+
+    fun notebookCreate(context: Context, name: String): ApiResult<NotebookSummary> = guard {
+        notebookRow(notebookRequest(context, "create", JSONObject().put("name", name)).getJSONObject("notebook"))
+    }
+
+    fun notebookRename(context: Context, id: String, name: String): ApiResult<NotebookSummary> = guard {
+        notebookRow(notebookRequest(context, "rename", JSONObject().put("id", id).put("name", name)).getJSONObject("notebook"))
+    }
+
+    fun notebookMembership(context: Context, id: String, chatId: String, add: Boolean): ApiResult<NotebookSummary> = guard {
+        notebookRow(notebookRequest(context, if (add) "add" else "remove",
+            JSONObject().put("id", id).put("chatId", chatId)).getJSONObject("notebook"))
+    }
+
+    fun notebookDelete(context: Context, id: String): ApiResult<Boolean> = guard {
+        notebookRequest(context, "delete", JSONObject().put("id", id)).getBoolean("deleted")
     }
 
     fun taskConversations(context: Context): ApiResult<List<TaskConversation>> = guard {
