@@ -11,7 +11,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.material3.Text
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 @Preview(name = "signin-393", widthDp = 393, heightDp = 852, showBackground = true)
 @Composable
@@ -754,5 +756,38 @@ fun SettingsThemeSystemPreview() {
             email = settingsFixture.email, onClose = {}, onChanged = {}, onTheme = {}, onPrefs = { _, _ -> },
             onSignedOut = {}, onBusy = {}, onNotice = {},
         )
+    }
+}
+
+@Preview(name = "task-thread-page-button", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun TaskThreadPageButton() {
+    TaskThreadScreen(
+        messages = listOf(
+            ThreadMessage(fromUser = true, text = "Check my JKBOSE result on the board site and tell me what it says."),
+            ThreadMessage(fromUser = false, text = "That site refuses our server. Open it here and I will read the page you land on."),
+        ),
+        draft = "Read this page and tell me my result",
+        onBrowse = {},
+        footnote = "Runs on your Fo account.",
+        title = "Task",
+    )
+}
+
+@Preview(name = "page-reader", widthDp = 393, heightDp = 852, showBackground = true)
+@Composable
+fun PageReaderPreview() {
+    PageReaderFrame(
+        typed = "jkbose.nic.in",
+        onTypedChange = {},
+        onClose = {},
+        onGo = {},
+        loading = false,
+        reading = false,
+        onHandOver = {},
+    ) {
+        Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
+            Text("The page he opened, on his own connection", color = Color(0xFF6B6459), fontSize = 14.sp)
+        }
     }
 }
