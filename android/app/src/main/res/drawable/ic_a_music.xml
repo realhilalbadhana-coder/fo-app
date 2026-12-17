@@ -1,13 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Google Material Icons, Apache License 2.0. Source: github.com/google/material-design-icons
+     src/image/music_note/materialiconsoutlined/24px.svg. Do not edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:pathData="M10,17 a2.2,2.2 0 1 1 -4.4,0 a2.2,2.2 0 1 1 4.4,0 Z" android:strokeColor="#FF000000" android:strokeWidth="1.7"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:fillColor="@android:color/transparent" />
-    <path android:pathData="M10,17 V6.6 L19,4.6 V15" android:strokeColor="#FF000000" android:strokeWidth="1.7"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:fillColor="@android:color/transparent" />
-    <path android:pathData="M19,15 a2.2,2.2 0 1 1 -4.4,0 a2.2,2.2 0 1 1 4.4,0 Z" android:strokeColor="#FF000000" android:strokeWidth="1.7"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:fillColor="@android:color/transparent" />
+    <path android:fillColor="#FF000000" android:pathData="M12 3l.01 10.55c-.59-.34-1.27-.55-2-.55C7.79 13 6 14.79 6 17s1.79 4 4.01 4S14 19.21 14 17V7h4V3h-6zm-1.99 16c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/>
 </vector>
