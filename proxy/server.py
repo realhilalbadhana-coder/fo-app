@@ -102,6 +102,7 @@ def _wajo_probe():
 STORE = Store()
 NOTEBOOKS_ENABLED = STORE.backend == "redis"
 SCHEDULES_ENABLED = NOTEBOOKS_ENABLED
+IMAGES_ENABLED = NOTEBOOKS_ENABLED
 TICK_SECRET = os.environ.get("TICK_SECRET", "").strip()
 
 
@@ -352,6 +353,21 @@ def _wajo_reply_payload(reply, conversation_id):
         "conversationId": str(reply.get("conversationId") or conversation_id or ""),
         "progress": str(reply.get("progress") or ""),
     }
+
+
+def _keep_image(account_id, data, image, conversation_id):
+    """A picture the person sent is kept with its chat, so the gallery shows only real pictures."""
+    if not image or not IMAGES_ENABLED:
+        return None
+    try:
+        ident = "img_" + secrets.token_hex(10)
+        row = {"id": ident, "at": _now_iso(), "conversationId": conversation_id or "",
+               "title": (_find_conversation(data, conversation_id) or {}).get("title") or "New chat"}
+        STORE.add_image(account_id, row, image)
+        return ident
+    except Exception:
+        bump("imageStoreFailures")
+        return None
 
 
 def _execute_scheduled(account_id, row):
@@ -838,7 +854,7 @@ _LOG_ROUTES = frozenset({
     "/api/task/reply",
     "/api/task/send",
     "/api/task/stop",
-}) | notebooks.PATHS | scheduled.PATHS | {scheduled.TICK_PATH}
+}) | notebooks.PATHS | scheduled.PATHS | {scheduled.TICK_PATH, "/api/images/list", "/api/images/get"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1087,6 +1103,7 @@ class Handler(BaseHTTPRequestHandler):
                             "taskOwner": is_fo_owner(account_id, record),
                             "notebooks": NOTEBOOKS_ENABLED,
                             "scheduled": SCHEDULES_ENABLED,
+                            "images": IMAGES_ENABLED,
                             "hasPassword": bool(record.get("passwordHash")),
                         },
                     )
@@ -1207,6 +1224,25 @@ class Handler(BaseHTTPRequestHandler):
                     raise UpstreamError(400, "bad_request", "conversationId is required.")
                 reply = fo_tool("get_fo_reply", {"conversationId": conversation_id, "waitSeconds": 40}, timeout=60)
                 self._send(200, _wajo_reply_payload(reply, conversation_id))
+                self._log("POST", path, 200, started)
+                return
+            if path in ("/api/images/list", "/api/images/get"):
+                account_id, _record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                if not IMAGES_ENABLED:
+                    raise UpstreamError(503, "images_unavailable", "The picture gallery is not available right now.")
+                body = self._read_json()
+                if path.endswith("/get"):
+                    ident = str(body.get("id") or "")
+                    found = STORE.get_image(account_id, ident) if ident.startswith("img_") else None
+                    if not found:
+                        raise UpstreamError(404, "not_found", "No such picture.")
+                    self._send(200, {"id": ident, "dataUrl": found})
+                else:
+                    rows = list(reversed(STORE.read_images(account_id)))
+                    self._send(200, {"images": rows})
                 self._log("POST", path, 200, started)
                 return
             if path == scheduled.TICK_PATH:
@@ -1546,8 +1582,13 @@ class Handler(BaseHTTPRequestHandler):
         data["conversationId"] = conversation_id
         data = note_facts(data, message_text)
         active = _active_conversation(data)
+        image_id = _keep_image(account_id, data, image, active.get("id"))
         _turn_into(active, "user", message_text)
         _turn_into(active, "assistant", answer)
+        if image_id:
+            turns = active.get("turns") or []
+            if len(turns) >= 2:
+                turns[-2]["imageId"] = image_id
         STORE.save_data(account_id, data)
 
         store_ms = int((time.monotonic() - t_store) * 1000)
@@ -2111,8 +2152,13 @@ class Handler(BaseHTTPRequestHandler):
         data["conversationId"] = conversation_id
         data = note_facts(data, message)
         active = _active_conversation(data)
+        image_id = _keep_image(account_id, data, image, active.get("id"))
         _turn_into(active, "user", message)
         _turn_into(active, "assistant", answer)
+        if image_id:
+            turns = active.get("turns") or []
+            if len(turns) >= 2:
+                turns[-2]["imageId"] = image_id
         STORE.save_data(account_id, data)
         try:
             emit("done", {
