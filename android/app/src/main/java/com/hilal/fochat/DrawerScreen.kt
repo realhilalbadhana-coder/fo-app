@@ -33,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
@@ -151,7 +152,7 @@ private fun DrawerRow(@DrawableRes icon: Int, label: String, muted: Boolean = fa
         AIcon(icon, tint = tint, size = 22.dp)
         Spacer(Modifier.width(18.dp))
         Text(label, color = tint, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (pinned) Icon(RefPin, contentDescription = "Pinned", tint = Light.textSecondary, modifier = Modifier.padding(start = 8.dp).size(15.dp))
+        if (pinned) Icon(painterResource(RefPin), contentDescription = "Pinned", tint = Light.textSecondary, modifier = Modifier.padding(start = 8.dp).size(15.dp))
     }
 }
 
