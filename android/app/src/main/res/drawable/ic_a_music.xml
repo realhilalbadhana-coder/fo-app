@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Material Symbols Rounded, Apache License 2.0. Source: github.com/google/material-design-icons
-     symbols/web/music_note/materialsymbolsrounded/music_note_wght300_24px.svg (rounded, weight 300, optical size 24).
+     symbols/web/music_note/materialsymbolsrounded/music_note_24px.svg (rounded, weight 400, optical size 24).
      Do not edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
+    android:width="20dp" android:height="20dp"
     android:viewportWidth="960" android:viewportHeight="960">
-    <group android:translateY="960">
-        <path android:fillColor="#FF000000" android:pathData="M401.15-143.85q-57.75 0-98.87-41.12-41.12-41.13-41.12-98.88 0-57.75 41.12-98.87 41.12-41.12 98.87-41.12 23 0 43.08 6.84 20.08 6.85 36.92 20.54V-780q0-15.36 10.44-25.76 10.44-10.39 25.88-10.39h145.25q15.43 0 25.78 10.39 10.34 10.4 10.34 25.76v58.46q0 15.37-10.39 25.76-10.39 10.39-25.76 10.39H541.15v401.54q0 57.75-41.12 98.88-41.13 41.12-98.88 41.12Z"/>
-    </group>
+        <group android:translateY="960">
+            <path android:fillColor="#FF000000" android:pathData="M400-120q-66 0-113-47t-47-113q0-66 47-113t113-47q23 0 42.5 5.5T480-418v-382q0-17 11.5-28.5T520-840h160q17 0 28.5 11.5T720-800v80q0 17-11.5 28.5T680-680H560v400q0 66-47 113t-113 47Z"/>
+        </group>
 </vector>
