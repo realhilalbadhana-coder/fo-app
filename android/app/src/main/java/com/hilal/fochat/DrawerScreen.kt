@@ -83,15 +83,15 @@ fun DrawerPanel(
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             DrawerRow(AIcons.library, "Library", onClick = onLibrary)
-            DrawerRow(AIcons.swap, "Choose model", onClick = onChooseModel)
+            if (imagesEnabled && onImages != null) DrawerRow(AIcons.images, "Images", onClick = onImages)
             if (scheduledEnabled && onScheduled != null) DrawerRow(AIcons.clock, "Scheduled", onClick = onScheduled)
-            if (imagesEnabled && onImages != null) DrawerRow(AIcons.image, "Images", onClick = onImages)
             if (studentsEnabled && onStudents != null) DrawerRow(AIcons.cap, "Students", onClick = onStudents)
+            DrawerRow(AIcons.swap, "Choose model", onClick = onChooseModel)
             Spacer(Modifier.height(29.dp))
             if (onNewNotebook != null && onAllNotebooks != null) {
                 Text("Notebooks", color = Light.textSecondary, fontSize = 14.sp)
                 Spacer(Modifier.height(13.dp))
-                DrawerRow(AIcons.plus, "New notebook", onClick = onNewNotebook)
+                DrawerRow(AIcons.newNotebook, "New notebook", onClick = onNewNotebook)
                 notebooks.take(4).forEach { notebook ->
                     DrawerRow(AIcons.notebook, notebook.name) { onOpenNotebook(notebook) }
                 }
@@ -100,7 +100,7 @@ fun DrawerPanel(
             }
             Text("Chats", color = Light.textSecondary, fontSize = 14.sp)
             Spacer(Modifier.height(13.dp))
-            DrawerRow(AIcons.plus, "New chat", onClick = onNewChat)
+            DrawerRow(AIcons.newChat, "New chat", onClick = onNewChat)
             chats.take(4).forEach { chat ->
                 DrawerRow(AIcons.chat, chat.title, pinned = chat.pinned) { onOpenConversation(chat) }
             }
