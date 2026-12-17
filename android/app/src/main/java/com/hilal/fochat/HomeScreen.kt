@@ -459,7 +459,7 @@ private fun HomeHeader(onMenu: () -> Unit, onAvatar: () -> Unit, onNewChat: () -
 
 /** One suggestion: a thin line icon, then one line of text. Tapping it fills the composer. */
 @Composable
-private fun SuggestionRow(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onPick: () -> Unit = {}) {
+private fun SuggestionRow(@androidx.annotation.DrawableRes icon: Int, label: String, onPick: () -> Unit = {}) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
