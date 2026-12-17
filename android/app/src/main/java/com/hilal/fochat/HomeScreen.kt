@@ -64,6 +64,7 @@ fun HomeScreen(
     notebooksEnabled: Boolean = false,
     scheduledEnabled: Boolean = false,
     imagesEnabled: Boolean = false,
+    studentsEnabled: Boolean = false,
     hasPassword: Boolean = true,
     onVoiceStart: () -> Unit = {},
     onPickStart: () -> Unit = {},
@@ -95,6 +96,7 @@ fun HomeScreen(
     var notebookPage by remember { mutableStateOf<NotebookStart?>(null) }
     var scheduledPage by remember { mutableStateOf(false) }
     var imagesPage by remember { mutableStateOf(false) }
+    var studentsPage by remember { mutableStateOf(false) }
     var drawerNotebooks by remember { mutableStateOf<List<NotebookSummary>>(emptyList()) }
     LaunchedEffect(drawer, notebooksEnabled) {
         if (!notebooksEnabled) { drawerNotebooks = emptyList(); notebookPage = null }
@@ -304,6 +306,8 @@ fun HomeScreen(
                 onScheduled = if (scheduledEnabled) ({ drawer = false; scheduledPage = true }) else null,
                 imagesEnabled = imagesEnabled,
                 onImages = if (imagesEnabled) ({ drawer = false; imagesPage = true }) else null,
+                studentsEnabled = studentsEnabled,
+                onStudents = if (studentsEnabled) ({ drawer = false; studentsPage = true }) else null,
                 onOpenConversation = { drawer = false; onOpenConversation(it) },
                 chatsNote = when {
                     drawerLoading -> "Loading history…"
@@ -330,6 +334,13 @@ fun HomeScreen(
                 note = drawerFailure,
                 onBack = goBackToDrawer,
                 onOpen = { historyPage = null; onOpenConversation(it) },
+            )
+        }
+
+        if (studentsPage) {
+            StudyWorkspace(
+                onExit = { studentsPage = false; drawer = true },
+                onBegin = { prompt -> studentsPage = false; onSendText(prompt) },
             )
         }
 
