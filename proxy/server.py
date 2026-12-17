@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import auth
+import notebooks
 import tasks
 try:
     import providers
@@ -98,6 +99,7 @@ def _wajo_probe():
     except Exception:
         WAJO_PROBE = {"ok": False}
 STORE = Store()
+NOTEBOOKS_ENABLED = STORE.backend == "redis"
 
 
 class UpstreamError(Exception):
@@ -808,7 +810,7 @@ _LOG_ROUTES = frozenset({
     "/api/task/reply",
     "/api/task/send",
     "/api/task/stop",
-})
+}) | notebooks.PATHS
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1005,6 +1007,7 @@ class Handler(BaseHTTPRequestHandler):
                         "keysAnsweredSinceBoot": (providers.health()["keysAnsweredSinceBoot"] if providers is not None else 0),
                         "keysHealthyNote": (providers.health()["keysHealthyNote"] if providers is not None else ""),
                         "memoryBackend": STORE.backend,
+                        "notebooksEnabled": NOTEBOOKS_ENABLED,
                         "protectedTerms": len(PROTECTED_TERMS),
                         "taskRoutes": ("per-account" if TASK_OPEN else
                                        "limited-pilot" if TASK_PILOT_ACCOUNTS else "owner-only"),
@@ -1054,6 +1057,7 @@ class Handler(BaseHTTPRequestHandler):
                             "canary": _canary_account_status(record),
                             "task": is_fo_owner(account_id, record) or local_task_enabled(account_id),
                             "taskOwner": is_fo_owner(account_id, record),
+                            "notebooks": NOTEBOOKS_ENABLED,
                             "hasPassword": bool(record.get("passwordHash")),
                         },
                     )
@@ -1175,6 +1179,24 @@ class Handler(BaseHTTPRequestHandler):
                 reply = fo_tool("get_fo_reply", {"conversationId": conversation_id, "waitSeconds": 40}, timeout=60)
                 self._send(200, _wajo_reply_payload(reply, conversation_id))
                 self._log("POST", path, 200, started)
+                return
+            if path in notebooks.PATHS:
+                account_id, _record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                if not NOTEBOOKS_ENABLED:
+                    raise UpstreamError(503, "notebooks_unavailable", "Notebook storage is not available right now.")
+                body = self._read_json()
+                owned = {c["id"]: _conversation_summary(c) for c in _conversation_list(STORE.data(account_id)) if c.get("id")}
+                try:
+                    status, result = notebooks.handle(STORE, account_id, path, body, owned)
+                except notebooks.NotebookError as err:
+                    raise UpstreamError(err.status, err.code, err.message) from None
+                except KeyError:
+                    raise UpstreamError(401, "invalid_token", "That session is no longer active.") from None
+                self._send(status, result)
+                self._log("POST", path, status, started)
                 return
             if path == "/api/admin/delete-account":
                 self._admin_delete_account(started)
