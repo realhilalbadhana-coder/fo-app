@@ -44,7 +44,7 @@ data class ChatSummary(
 data class OpenedConversation(val turns: List<StoredTurn>, val pinned: Boolean)
 
 /** One turn as the server has it, with the vote that was recorded on it, if any. */
-data class StoredTurn(val role: String, val text: String, val vote: String)
+data class StoredTurn(val role: String, val text: String, val vote: String, val index: Int)
 
 /** One frame of a streamed answer, exactly as the server sent it. */
 sealed class StreamEvent {
@@ -452,6 +452,7 @@ object Api {
                 role = item.optString("role"),
                 text = item.optString("text"),
                 vote = item.optString("vote"),
+                index = index,
             )
         }.filter { it.text.isNotBlank() }
         OpenedConversation(turns = turns, pinned = json.optBoolean("pinned"))
