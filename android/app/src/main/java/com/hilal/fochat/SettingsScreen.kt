@@ -119,7 +119,7 @@ fun SettingsScreen(
             val data = overview
             SettingsCard {
                 SettingsRow(AIcons.linePerson, "Manage account") { panel = SettingsPanel.ACCOUNT }
-                SettingsRow(AIcons.clock, "Usage limits") { panel = SettingsPanel.USAGE }
+                SettingsRow(AIcons.pace, "Usage limits") { panel = SettingsPanel.USAGE }
             }
             SettingsGroup("Preferences")
             SettingsCard {
@@ -127,11 +127,11 @@ fun SettingsScreen(
                     changePrefs("notifications" to on)
                 }
                 SettingsRow(AIcons.bookOpen, "Asterion memory", value = data?.let { "${it.usage.facts} saved" }) { panel = SettingsPanel.MEMORY }
-                SettingsRow(AIcons.lineFace, "Avatar") { onOpenProfile() }
-                SettingsRow(AIcons.lineWrench, "Task settings") { panel = SettingsPanel.TASK }
+                SettingsRow(AIcons.avatar, "Avatar") { onOpenProfile() }
+                SettingsRow(AIcons.spark, "Task settings") { panel = SettingsPanel.TASK }
                 SettingsRow(AIcons.lineChart, "Model choice", value = ModelChoice.label) { onOpenModel() }
                 SettingsRow(
-                    AIcons.moon, "Theme",
+                    AIcons.theme, "Theme",
                     value = Light.themeNames.firstOrNull { it.first == currentTheme(data) }?.second,
                 ) { panel = SettingsPanel.THEME }
                 SettingsRow(AIcons.speaker, "Voice") { panel = SettingsPanel.VOICE }
@@ -154,16 +154,16 @@ fun SettingsScreen(
             }
             SettingsGroup("Data and privacy")
             SettingsCard {
-                SettingsRow(AIcons.plus, "Import memory") { panel = SettingsPanel.IMPORT }
+                SettingsRow(AIcons.upload, "Import memory") { panel = SettingsPanel.IMPORT }
                 SettingsRow(AIcons.linePerson, "Contact info from your devices") { panel = SettingsPanel.CONTACT }
-                SettingsRow(AIcons.clock, "Chat history", value = data?.let { "${it.usage.chats}" }) { panel = SettingsPanel.HISTORY }
-                SettingsRow(AIcons.share, "Your data export") { panel = SettingsPanel.EXPORT }
-                SettingsRow(AIcons.lineMask, "Privacy Help Hub") { panel = SettingsPanel.PRIVACY }
+                SettingsRow(AIcons.history, "Chat history", value = data?.let { "${it.usage.chats}" }) { panel = SettingsPanel.HISTORY }
+                SettingsRow(AIcons.link, "Your data export") { panel = SettingsPanel.EXPORT }
+                SettingsRow(AIcons.feedback, "Privacy Help Hub") { panel = SettingsPanel.PRIVACY }
             }
             SettingsGroup("Get support")
             SettingsCard {
-                SettingsRow(AIcons.bulb, "Help") { panel = SettingsPanel.HELP }
-                SettingsRow(AIcons.lineWrench, "Report a problem") { panel = SettingsPanel.REPORT }
+                SettingsRow(AIcons.help, "Help") { panel = SettingsPanel.HELP }
+                SettingsRow(AIcons.feedback, "Report a problem") { panel = SettingsPanel.REPORT }
                 SettingsRow(AIcons.tick, "About") { panel = SettingsPanel.ABOUT }
                 SettingsRow(AIcons.clock, "Updates") { panel = SettingsPanel.UPDATES }
             }
@@ -242,7 +242,7 @@ private fun SettingsRow(
         Modifier.fillMaxWidth().heightIn(min = 54.dp).pressable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AIcon(icon, tint = Light.ink, size = 21.dp)
+        AIcon(icon, tint = Light.ink, size = 20.dp)
         Text(label, color = Light.ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f).padding(start = 16.dp))
         if (value != null) Text(value, color = Light.textSecondary, fontSize = 14.sp, maxLines = 1)
@@ -260,7 +260,7 @@ private fun SettingsToggleRow(@DrawableRes icon: Int, label: String, checked: Bo
         Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AIcon(icon, tint = Light.ink, size = 21.dp)
+        AIcon(icon, tint = Light.ink, size = 20.dp)
         Text(label, color = Light.ink, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 16.dp))
         Switch(
             checked = checked,
