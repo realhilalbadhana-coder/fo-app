@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Material Symbols Rounded, Apache License 2.0. Source: github.com/google/material-design-icons
-     symbols/web/arrow_downward/materialsymbolsrounded/arrow_downward_wght300_24px.svg (rounded, weight 300, optical size 24).
+     symbols/web/arrow_downward/materialsymbolsrounded/arrow_downward_24px.svg (rounded, weight 400, optical size 24).
      Do not edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp"
+    android:width="20dp" android:height="20dp"
     android:viewportWidth="960" android:viewportHeight="960">
-    <group android:translateY="960">
-        <path android:fillColor="#FF000000" android:pathData="M450-294.92V-750q0-12.77 8.62-21.38Q467.23-780 480-780t21.38 8.62Q510-762.77 510-750v455.08l206.77-206.77q8.92-8.92 20.88-8.81 11.96.12 21.27 9.42 8.69 9.31 9 21.08.31 11.77-9 21.08L505.31-205.31q-5.62 5.62-11.85 7.92-6.23 2.31-13.46 2.31t-13.46-2.31q-6.23-2.3-11.85-7.92L201.08-458.92q-8.31-8.31-8.5-20.58-.19-12.27 8.5-21.58 9.31-9.3 21.38-9.3 12.08 0 21.39 9.3L450-294.92Z"/>
-    </group>
+        <group android:translateY="960">
+            <path android:fillColor="#FF000000" android:pathData="M440-313v-447q0-17 11.5-28.5T480-800q17 0 28.5 11.5T520-760v447l196-196q12-12 28-11.5t28 12.5q11 12 11.5 28T772-452L508-188q-6 6-13 8.5t-15 2.5q-8 0-15-2.5t-13-8.5L188-452q-11-11-11-27.5t11-28.5q12-12 28.5-12t28.5 12l195 195Z"/>
+        </group>
 </vector>
