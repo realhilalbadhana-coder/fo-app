@@ -33,6 +33,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -82,7 +83,10 @@ fun SettingsScreen(
 
     LaunchedEffect(reload) {
         when (val result = withContext(Dispatchers.IO) { Api.settingsOverview(ctx) }) {
-            is ApiResult.Ok -> { overview = result.value; Light.applyTheme(result.value.theme) }
+            is ApiResult.Ok -> {
+                overview = result.value
+                Light.applyTheme(result.value.theme, systemDark(ctx))
+            }
             is ApiResult.Failure -> notice = result.message
         }
     }
@@ -127,12 +131,10 @@ fun SettingsScreen(
                 SettingsRow(AIcons.lineWrench, "Task settings") { panel = SettingsPanel.TASK }
                 SettingsRow(AIcons.lineChart, "Model choice", value = ModelChoice.label) { onOpenModel() }
                 SettingsRow(
-                    AIcons.pencilDotted, "Theme",
-                    value = Light.themeNames.firstOrNull { it.first == (data?.theme ?: "warm") }?.second,
+                    AIcons.moon, "Theme",
+                    value = Light.themeNames.firstOrNull { it.first == (data?.theme ?: "system") }?.second,
                 ) { panel = SettingsPanel.THEME }
-                SettingsToggleRow(AIcons.speaker, "Voice", data?.prefs?.get("speakAnswers") ?: false) { on ->
-                    changePrefs("speakAnswers" to on)
-                }
+                SettingsRow(AIcons.speaker, "Voice") { panel = SettingsPanel.VOICE }
                 SettingsRow(AIcons.image, "Media") { onOpenImages() }
                 SettingsRow(AIcons.gear, "Device controls") {
                     runCatching {
@@ -148,7 +150,7 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(22.dp))
             SettingsCard {
-                SettingsRow(AIcons.search, "Browser", value = if (data?.prefs?.get("taskWeb") == true) "On" else "Off") { panel = SettingsPanel.BROWSER }
+                SettingsRow(AIcons.globe, "Browser") { panel = SettingsPanel.BROWSER }
             }
             SettingsGroup("Data and privacy")
             SettingsCard {
@@ -193,7 +195,8 @@ fun SettingsScreen(
                 email = emailOverride ?: overview?.email.orEmpty(),
                 onClose = { panel = SettingsPanel.NONE },
                 onChanged = { reload++ },
-                onTheme = { name -> changePrefs("theme" to name); Light.applyTheme(name) },
+                onTheme = { name -> changePrefs("theme" to name); Light.applyTheme(name, systemDark(ctx)) },
+                onPrefs = { key, on -> changePrefs(key to on) },
                 onSignedOut = onSignedOut,
                 onBusy = { busy = it },
                 onNotice = { notice = it },
@@ -202,6 +205,11 @@ fun SettingsScreen(
         }
     }
 }
+
+/** True when the phone itself is in dark mode, which is what the System theme follows. */
+internal fun systemDark(context: android.content.Context): Boolean =
+    (context.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+        android.content.res.Configuration.UI_MODE_NIGHT_YES
 
 @Composable
 private fun SettingsGroup(label: String) {
