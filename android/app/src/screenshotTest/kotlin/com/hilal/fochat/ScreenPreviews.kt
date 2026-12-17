@@ -599,3 +599,23 @@ fun WarmDrawerReview() {
         ),
     )
 }
+
+@Preview(name = "drawer-live-notebooks", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun DrawerLiveNotebooks() {
+    DrawerPanel(
+        simulatedInsets = androidx.compose.foundation.layout.PaddingValues(top = 26.dp, bottom = 35.dp),
+        notebooks = listOf(NotebookSummary("book1", "Study notes", 2), NotebookSummary("book2", "Weekend plans", 1)),
+        onNewNotebook = {}, onAllNotebooks = {},
+        chats = listOf(ChatSummary("chat1", "Python list comprehensions", "", 2, false)),
+    )
+}
+
+@Preview(name = "notebook-open", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun NotebookOpenPreview() {
+    NotebookView(active = OpenNotebook(NotebookSummary("book1", "Study notes", 2), listOf(
+        ChatSummary("chat1", "Python list comprehensions", "", 2, false),
+        ChatSummary("chat2", "Revision checklist", "", 4, false),
+    )))
+}
