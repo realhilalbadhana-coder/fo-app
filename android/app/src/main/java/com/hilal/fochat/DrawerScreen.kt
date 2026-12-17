@@ -56,6 +56,8 @@ fun DrawerPanel(
     notebooks: List<NotebookSummary> = emptyList(),
     scheduledEnabled: Boolean = false,
     imagesEnabled: Boolean = false,
+    studentsEnabled: Boolean = false,
+    onStudents: (() -> Unit)? = null,
     onImages: (() -> Unit)? = null,
     onScheduled: (() -> Unit)? = null,
     onNewNotebook: (() -> Unit)? = null,
@@ -83,6 +85,7 @@ fun DrawerPanel(
             DrawerRow(AIcons.more, "Choose model", onClick = onChooseModel)
             if (scheduledEnabled && onScheduled != null) DrawerRow(AIcons.clock, "Scheduled", onClick = onScheduled)
             if (imagesEnabled && onImages != null) DrawerRow(AIcons.image, "Images", onClick = onImages)
+            if (studentsEnabled && onStudents != null) DrawerRow(AIcons.cap, "Students", onClick = onStudents)
             Spacer(Modifier.height(29.dp))
             if (onNewNotebook != null && onAllNotebooks != null) {
                 Text("Notebooks", color = Light.textSecondary, fontSize = 14.sp)
