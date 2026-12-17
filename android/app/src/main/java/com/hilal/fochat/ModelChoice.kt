@@ -54,7 +54,7 @@ fun ModelPickerPanel(onPick: (String) -> Unit, onClose: () -> Unit) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .shadow(26.dp, RoundedCornerShape(28.dp), ambientColor = Color(0x24131B2B), spotColor = Color(0x24131B2B))
+                .shadow(26.dp, RoundedCornerShape(28.dp), ambientColor = Light.menuShadow, spotColor = Light.menuShadow)
                 .clip(RoundedCornerShape(28.dp))
                 .background(Light.white)
                 .padding(vertical = 12.dp),
