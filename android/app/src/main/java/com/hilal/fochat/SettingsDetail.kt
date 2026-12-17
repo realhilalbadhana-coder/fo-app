@@ -167,7 +167,7 @@ internal fun SettingsDetail(
                                 Text(label, color = Light.ink, fontSize = 15.sp)
                                 if (key == "system") Text("Follows your phone's light and dark setting", color = Light.textSecondary, fontSize = 12.sp)
                             }
-                            if ((data?.theme ?: "system") == key) AIcon(AIcons.tick, tint = Light.accent, size = 18.dp)
+                            if (currentTheme(data) == key) AIcon(AIcons.tick, tint = Light.accent, size = 18.dp)
                         }
                     }
                     Spacer(Modifier.height(8.dp))
