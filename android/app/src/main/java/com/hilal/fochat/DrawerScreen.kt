@@ -53,6 +53,10 @@ fun DrawerPanel(
     onChooseModel: () -> Unit = {},
     onAllChats: () -> Unit = {},
     chats: List<ChatSummary> = emptyList(),
+    notebooks: List<NotebookSummary> = emptyList(),
+    onNewNotebook: (() -> Unit)? = null,
+    onAllNotebooks: (() -> Unit)? = null,
+    onOpenNotebook: (NotebookSummary) -> Unit = {},
     onOpenConversation: (ChatSummary) -> Unit = {},
     chatsNote: String? = null,
     simulatedInsets: PaddingValues = PaddingValues(0.dp),
@@ -74,6 +78,16 @@ fun DrawerPanel(
             DrawerRow(AIcons.library, "Library", onClick = onLibrary)
             DrawerRow(AIcons.more, "Choose model", onClick = onChooseModel)
             Spacer(Modifier.height(29.dp))
+            if (onNewNotebook != null && onAllNotebooks != null) {
+                Text("Notebooks", color = Light.textSecondary, fontSize = 14.sp)
+                Spacer(Modifier.height(13.dp))
+                DrawerRow(AIcons.plus, "New notebook", onClick = onNewNotebook)
+                notebooks.take(4).forEach { notebook ->
+                    DrawerRow(AIcons.notebook, notebook.name) { onOpenNotebook(notebook) }
+                }
+                DrawerRow(AIcons.more, "All notebooks", muted = true, onClick = onAllNotebooks)
+                Spacer(Modifier.height(26.dp))
+            }
             Text("Chats", color = Light.textSecondary, fontSize = 14.sp)
             Spacer(Modifier.height(13.dp))
             DrawerRow(AIcons.plus, "New chat", onClick = onNewChat)
