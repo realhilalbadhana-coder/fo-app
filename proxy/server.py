@@ -26,6 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import auth
 import notebooks
 import scheduled
+import settings
 import tasks
 import webtools
 try:
@@ -855,7 +856,7 @@ _LOG_ROUTES = frozenset({
     "/api/task/reply",
     "/api/task/send",
     "/api/task/stop",
-}) | notebooks.PATHS | scheduled.PATHS | {scheduled.TICK_PATH, "/api/images/list", "/api/images/get"}
+}) | notebooks.PATHS | scheduled.PATHS | settings.PATHS | {scheduled.TICK_PATH, "/api/images/list", "/api/images/get"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1242,6 +1243,39 @@ class Handler(BaseHTTPRequestHandler):
                     raise UpstreamError(400, "bad_request", "conversationId is required.")
                 reply = fo_tool("get_fo_reply", {"conversationId": conversation_id, "waitSeconds": 40}, timeout=60)
                 self._send(200, _wajo_reply_payload(reply, conversation_id))
+                self._log("POST", path, 200, started)
+                return
+            if path in settings.PATHS:
+                account_id, record = self._require_account()
+                if not account_id:
+                    self._log("POST", path, 401, started)
+                    return
+                body = self._read_json()
+                data = STORE.data(account_id)
+                if path.endswith("/overview"):
+                    result = settings.overview(STORE, account_id, record, data)
+                    result["models"] = settings.models()
+                elif path.endswith("/prefs"):
+                    changed = settings.save_prefs(data, body)
+                    STORE.save_data(account_id, data)
+                    result = {"changed": changed, "prefs": settings.prefs(data)}
+                elif path.endswith("/memory"):
+                    result = settings.memory_edit(STORE, account_id, body)
+                elif path.endswith("/report"):
+                    try:
+                        result = settings.report(STORE, account_id, body)
+                    except ValueError as error:
+                        raise UpstreamError(400, "bad_report", str(error)) from None
+                elif path.endswith("/clear-history"):
+                    result = settings.clear_history(STORE, account_id)
+                elif path.endswith("/export"):
+                    result = settings.export(STORE, account_id, record, data)
+                else:
+                    try:
+                        result = settings.web_test()
+                    except webtools.WebError as error:
+                        raise UpstreamError(502, error.code, error.message) from None
+                self._send(200, result)
                 self._log("POST", path, 200, started)
                 return
             if path in ("/api/images/list", "/api/images/get"):
