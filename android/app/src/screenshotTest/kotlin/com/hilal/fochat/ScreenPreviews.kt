@@ -688,3 +688,47 @@ fun DrawerAllRows() {
         chats = listOf(ChatSummary("chat1", "Python list comprehensions", "", 2, false)),
     )
 }
+
+private val settingsFixture = SettingsOverview(
+    email = "hilal@example.com",
+    name = "Hilal",
+    accountId = "acc_fixture",
+    usage = SettingsUsage(taskRuns = 3, taskLimit = 30, modelCalls = 41, chars = 24000,
+        chats = 7, notebooks = 2, images = 5, scheduled = 1, facts = 4),
+    prefs = mapOf("notifications" to true, "speakAnswers" to false, "theme" to false, "taskWeb" to true),
+    theme = "warm",
+    memory = listOf("Studies in Class 11, science", "Runs a study site"),
+    models = listOf("Auto", "Reasoning"),
+    appVersion = "0.0.0.28",
+    serverName = "fo-chat-proxy",
+)
+
+@Preview(name = "settings-list", widthDp = 360, heightDp = 900, showBackground = true)
+@Composable
+fun SettingsListPreview() {
+    SettingsScreen(onBack = {}, onSignedOut = {})
+}
+
+@Preview(name = "settings-usage", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun SettingsUsagePreview() {
+    Box(Modifier.fillMaxSize().background(Light.page), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+        SettingsDetail(
+            panel = SettingsPanel.USAGE, data = settingsFixture, busy = false, hasPassword = true,
+            email = settingsFixture.email, onClose = {}, onChanged = {}, onTheme = {},
+            onSignedOut = {}, onBusy = {}, onNotice = {},
+        )
+    }
+}
+
+@Preview(name = "settings-theme", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun SettingsThemePreview() {
+    Box(Modifier.fillMaxSize().background(Light.page), contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+        SettingsDetail(
+            panel = SettingsPanel.THEME, data = settingsFixture, busy = false, hasPassword = true,
+            email = settingsFixture.email, onClose = {}, onChanged = {}, onTheme = {},
+            onSignedOut = {}, onBusy = {}, onNotice = {},
+        )
+    }
+}
