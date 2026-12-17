@@ -557,6 +557,77 @@ class Store:
             rows.pop(member, None)
         return [member for _, member in ready]
 
+    # ---------------------------------------------------------- chat pictures
+    def _images_key_name(self, account_id):
+        return "%s:images:%s" % (PREFIX, account_id)
+
+    def _image_key_name(self, account_id, image_id):
+        return "%s:image:%s:%s" % (PREFIX, account_id, image_id)
+
+    def _images_codec(self, account_id):
+        return AESGCM(self._data_key(account_id)), ("images:" + account_id).encode()
+
+    def read_images(self, account_id):
+        codec, aad = self._images_codec(account_id)
+        rows = self._decode_notebooks(self._get(self._images_key_name(account_id)), codec, aad)
+        return rows.get("items") if isinstance(rows.get("items"), list) else []
+
+    def add_image(self, account_id, row, data_url, keep=200):
+        """The picture lives in its own encrypted key; only its details are indexed."""
+        codec, aad = self._images_codec(account_id)
+        nonce = os.urandom(12)
+        blob = nonce + AESGCM(self._data_key(account_id)).encrypt(
+            nonce, data_url.encode(), ("image:" + account_id + ":" + row["id"]).encode())
+        self._set(self._image_key_name(account_id, row["id"]), base64.b64encode(blob).decode(), ttl=TTL_SECONDS * 12)
+
+        def edit(rows):
+            items = rows.get("items") if isinstance(rows.get("items"), list) else []
+            items = [item for item in items if item.get("id") != row["id"]]
+            items.append(row)
+            rows["items"] = items[-keep:]
+            return rows
+        return self.update_images(account_id, edit)
+
+    def update_images(self, account_id, edit):
+        key = self._images_key_name(account_id)
+        account_key = self._acct_key(account_id)
+        codec, aad = self._images_codec(account_id)
+        if self._client is not None:
+            for _ in range(8):
+                with self._client.pipeline() as tx:
+                    try:
+                        tx.watch(account_key, key)
+                        if not tx.exists(account_key):
+                            raise KeyError("Account is no longer active.")
+                        rows = self._decode_notebooks(tx.get(key), codec, aad)
+                        result = edit(rows)
+                        tx.multi()
+                        tx.set(key, self._encode_notebooks(rows, codec, aad), ex=TTL_SECONDS * 12)
+                        tx.execute()
+                        return result
+                    except redis.exceptions.WatchError:
+                        continue
+            raise RuntimeError("Concurrent image edits. Retry.")
+        with self._feature_lock:
+            if not self._get(account_key):
+                raise KeyError("Account is no longer active.")
+            rows = self._decode_notebooks(self._get(key), codec, aad)
+            result = edit(rows)
+            self._set(key, self._encode_notebooks(rows, codec, aad), ttl=TTL_SECONDS * 12)
+            return result
+
+    def get_image(self, account_id, image_id):
+        raw = self._get(self._image_key_name(account_id, image_id))
+        if not raw:
+            return None
+        blob = base64.b64decode(raw)
+        return AESGCM(self._data_key(account_id)).decrypt(
+            blob[:12], blob[12:], ("image:" + account_id + ":" + image_id).encode()).decode()
+
+    def drop_images(self, account_id):
+        for row in self.read_images(account_id):
+            self._delete(self._image_key_name(account_id, row.get("id") or ""))
+
     # ------------------------------------------------------------- guard index
     def _guard_key(self):
         return "%s:guard" % PREFIX
@@ -602,6 +673,8 @@ class Store:
             self._delete(self._acct_key(account_id))
             self._delete(self._notebook_key_name(account_id))
             self._delete(self._schedule_key_name(account_id))
+            self.drop_images(account_id)
+            self._delete(self._images_key_name(account_id))
         self._delete(self._data_key_name(account_id))
         self._delete(self._refresh_key(account_id))
         if phone:
