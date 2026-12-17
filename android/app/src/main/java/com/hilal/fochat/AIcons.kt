@@ -31,6 +31,10 @@ object AIcons {
     @DrawableRes val clock = R.drawable.ic_a_clock
     @DrawableRes val cap = R.drawable.ic_a_cap
     @DrawableRes val notebook = R.drawable.ic_a_notebook
+    @DrawableRes val chat = R.drawable.ic_a_chat
+    @DrawableRes val bookOpen = R.drawable.ic_a_book_open
+    @DrawableRes val swap = R.drawable.ic_a_swap
+    @DrawableRes val list = R.drawable.ic_a_list
     @DrawableRes val gear = R.drawable.ic_a_gear
     @DrawableRes val thumbUp = R.drawable.ic_a_thumb_up
     @DrawableRes val thumbDown = R.drawable.ic_a_thumb_down
