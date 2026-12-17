@@ -62,6 +62,7 @@ fun HomeScreen(
     onSignedOut: () -> Unit = {},
     taskEnabled: Boolean = false,
     notebooksEnabled: Boolean = false,
+    scheduledEnabled: Boolean = false,
     hasPassword: Boolean = true,
     onVoiceStart: () -> Unit = {},
     onPickStart: () -> Unit = {},
@@ -91,6 +92,7 @@ fun HomeScreen(
     var settings by remember { mutableStateOf(false) }
     var historyPage by remember { mutableStateOf<String?>(null) }
     var notebookPage by remember { mutableStateOf<NotebookStart?>(null) }
+    var scheduledPage by remember { mutableStateOf(false) }
     var drawerNotebooks by remember { mutableStateOf<List<NotebookSummary>>(emptyList()) }
     LaunchedEffect(drawer, notebooksEnabled) {
         if (!notebooksEnabled) { drawerNotebooks = emptyList(); notebookPage = null }
@@ -296,6 +298,8 @@ fun HomeScreen(
                 onNewNotebook = if (notebooksEnabled) ({ drawer = false; notebookPage = NotebookStart(create = true) }) else null,
                 onAllNotebooks = if (notebooksEnabled) ({ drawer = false; notebookPage = NotebookStart() }) else null,
                 onOpenNotebook = { drawer = false; notebookPage = NotebookStart(id = it.id) },
+                scheduledEnabled = scheduledEnabled,
+                onScheduled = if (scheduledEnabled) ({ drawer = false; scheduledPage = true }) else null,
                 onOpenConversation = { drawer = false; onOpenConversation(it) },
                 chatsNote = when {
                     drawerLoading -> "Loading history…"
@@ -323,6 +327,10 @@ fun HomeScreen(
                 onBack = goBackToDrawer,
                 onOpen = { historyPage = null; onOpenConversation(it) },
             )
+        }
+
+        if (scheduledPage) {
+            ScheduledWorkspace(onExit = { scheduledPage = false; drawer = true })
         }
 
         notebookPage?.let { page ->
