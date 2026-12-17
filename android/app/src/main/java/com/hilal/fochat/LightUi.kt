@@ -222,6 +222,7 @@ fun Composer(
     onValueChange: (String) -> Unit,
     onSend: () -> Unit,
     onPlus: (() -> Unit)? = null,
+    onBrowse: (() -> Unit)? = null,
     onVoice: (() -> Unit)? = null,
     onMore: (() -> Unit)? = null,
     placeholder: String = "Ask Asterion",
@@ -240,6 +241,10 @@ fun Composer(
             .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onBrowse != null) {
+            IconButtonTint(AIcons.globe, "Open a page to read", Light.ink, 24, onClick = onBrowse)
+            Spacer(Modifier.width(6.dp))
+        }
         if (onPlus != null) {
             IconButtonTint(AIcons.plus, "Add", Light.ink, 24, onClick = onPlus)
             Spacer(Modifier.width(6.dp))
