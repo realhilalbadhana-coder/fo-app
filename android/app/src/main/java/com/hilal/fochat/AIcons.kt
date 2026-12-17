@@ -46,6 +46,7 @@ object AIcons {
     @DrawableRes val search = R.drawable.ic_a_search
     @DrawableRes val arrowDown = R.drawable.ic_a_arrow_down
     @DrawableRes val bulb = R.drawable.ic_a_bulb
+    @DrawableRes val notif = R.drawable.ic_a_notif
     @DrawableRes val pin = R.drawable.ic_a_pin
     @DrawableRes val pencilDotted = R.drawable.ic_a_pencil_dotted
     @DrawableRes val filter = R.drawable.ic_a_filter
