@@ -1104,6 +1104,8 @@ class Handler(BaseHTTPRequestHandler):
                             "notebooks": NOTEBOOKS_ENABLED,
                             "scheduled": SCHEDULES_ENABLED,
                             "images": IMAGES_ENABLED,
+                            # Study practice needs only the chat path, so it is always available.
+                            "students": True,
                             "hasPassword": bool(record.get("passwordHash")),
                         },
                     )
