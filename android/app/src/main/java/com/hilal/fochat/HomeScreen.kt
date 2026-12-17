@@ -1,6 +1,7 @@
 package com.hilal.fochat
 
 import androidx.compose.foundation.Image
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -35,6 +36,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Modifier
@@ -85,7 +88,7 @@ fun HomeScreen(
     }
     var drawer by remember { mutableStateOf(false) }
     var settings by remember { mutableStateOf(false) }
-    var section by remember { mutableStateOf<String?>(null) }
+    var historyPage by remember { mutableStateOf<String?>(null) }
     var profile by remember { mutableStateOf(false) }
     var picker by remember { mutableStateOf(startWithPicker) }
     var more by remember { mutableStateOf(false) }
@@ -94,6 +97,14 @@ fun HomeScreen(
     // the rows up under the top bar, so the pill and the composer sit on the keyboard.
     val compact = fieldFocused || keyboardUp
     var drawerChats by remember { mutableStateOf<List<ChatSummary>>(emptyList()) }
+    var drawerLoading by remember { mutableStateOf(false) }
+    var drawerFailure by remember { mutableStateOf<String?>(null) }
+    val showHistory = drawer || historyPage != null
+    val visibleHistory = if (taskEnabled) drawerChats else drawerChats.filterNot { it.isTask }
+    val goBackToDrawer = { historyPage = null; drawer = true }
+    BackHandler(enabled = historyPage != null || drawer) {
+        if (historyPage != null) goBackToDrawer() else drawer = false
+    }
     fun sendNow(text: String) {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
@@ -229,21 +240,27 @@ fun HomeScreen(
             }
         }
 
-        LaunchedEffect(drawer, taskEnabled) {
-            if (!drawer) return@LaunchedEffect
-            val chats = withContext(Dispatchers.IO) { Api.historyList(context) }
-            val tasks = if (taskEnabled) withContext(Dispatchers.IO) { Api.taskConversations(context) } else null
-            val merged = mutableListOf<ChatSummary>()
-            if (chats is ApiResult.Ok) merged += chats.value
-            if (tasks is ApiResult.Ok) {
-                merged += tasks.value.map {
-                    ChatSummary(id = it.id, title = it.title, updatedAt = it.startedAt, turnCount = 0, isTask = true)
-                }
+        LaunchedEffect(showHistory, taskEnabled) {
+            if (!showHistory) return@LaunchedEffect
+            drawerLoading = true
+            drawerFailure = null
+            val (chats, tasks) = coroutineScope {
+                val chatsRead = async(Dispatchers.IO) { Api.historyList(context) }
+                val tasksRead = if (taskEnabled) async(Dispatchers.IO) { Api.taskConversations(context) } else null
+                chatsRead.await() to tasksRead?.await()
             }
-            drawerChats = ThreadList.merge(
-                merged.filter { !it.isTask },
-                merged.filter { it.isTask },
-            )
+            val regular = (chats as? ApiResult.Ok)?.value.orEmpty()
+            val taskRows = (tasks as? ApiResult.Ok)?.value.orEmpty().map {
+                ChatSummary(id = it.id, title = it.title, updatedAt = it.startedAt, turnCount = 0, isTask = true)
+            }
+            drawerChats = ThreadList.merge(regular, taskRows, limit = Int.MAX_VALUE)
+            drawerFailure = when {
+                chats is ApiResult.Failure && tasks is ApiResult.Failure -> "Could not load conversation history."
+                chats is ApiResult.Failure -> "Could not load chat history."
+                tasks is ApiResult.Failure -> "Could not load Task history."
+                else -> null
+            }
+            drawerLoading = false
         }
 
         androidx.compose.animation.AnimatedVisibility(
@@ -264,27 +281,33 @@ fun HomeScreen(
             exit = fadeOut(tween(150)) + androidx.compose.animation.slideOutHorizontally(tween(180)) { -it / 4 },
         ) {
             DrawerPanel(
-                chats = if (taskEnabled) drawerChats else drawerChats.filterNot { it.isTask },
-                onOpenConversation = {
-                    drawer = false
-                    onOpenConversation(it)
+                chats = visibleHistory,
+                onOpenConversation = { drawer = false; onOpenConversation(it) },
+                chatsNote = when {
+                    drawerLoading -> "Loading history…"
+                    drawerFailure != null -> drawerFailure
+                    visibleHistory.isEmpty() -> "No saved conversations yet."
+                    else -> null
                 },
-                chatsNote = if (drawerChats.none { taskEnabled || !it.isTask }) {
-                    if (taskEnabled) "Your chats and tasks will appear here." else "Your chats will appear here."
-                } else null,
                 onClose = { drawer = false },
-                onOpenChat = {
-                    drawer = false
-                    onOpenChat(it)
-                },
-                onSettings = {
-                    drawer = false
-                    settings = true
-                },
-                onOpenSection = { key ->
-                    drawer = false
-                    section = key
-                },
+                onNewChat = { drawer = false; onStart() },
+                onSettings = { drawer = false; settings = true },
+                onLibrary = { drawer = false; historyPage = "library" },
+                onSearch = { drawer = false; historyPage = "search" },
+                onChooseModel = { drawer = false; picker = true },
+                onAllChats = { drawer = false; historyPage = "all_chats" },
+            )
+        }
+
+        historyPage?.let { page ->
+            DrawerHistory(
+                title = when (page) { "search" -> "Search"; "all_chats" -> "All chats"; else -> "Library" },
+                chats = if (page == "all_chats") visibleHistory.filterNot { it.isTask } else visibleHistory,
+                search = page == "search",
+                loading = drawerLoading,
+                note = drawerFailure,
+                onBack = goBackToDrawer,
+                onOpen = { historyPage = null; onOpenConversation(it) },
             )
         }
 
@@ -309,10 +332,6 @@ fun HomeScreen(
                     settings = true
                 },
             )
-        }
-
-        section?.let { key ->
-            SectionRouter(key) { section = null }
         }
 
         if (settings) {
