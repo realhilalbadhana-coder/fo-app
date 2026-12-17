@@ -104,7 +104,10 @@ class MainActivity : ComponentActivity() {
                 outline = Light.inkSoft,
                 error = Light.danger,
             )) {
-                Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) { App() }
+                // The palette lives in one object; keying on its version redraws everything when the theme changes.
+                androidx.compose.runtime.key(Light.version) {
+                    Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) { App() }
+                }
             }
         }
     }
