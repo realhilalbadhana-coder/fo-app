@@ -1,6 +1,7 @@
 package com.hilal.fochat
 
 import android.content.Context
+import androidx.compose.ui.graphics.asImageBitmap
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
@@ -92,10 +93,17 @@ class ChatStreamHandle {
 data class SignupResult(val accountId: String, val recoveryCode: String)
 
 /** What the server says about this account: may it see the Task tab, does it have a password. */
-data class AccountInfo(val task: Boolean, val hasPassword: Boolean, val accountId: String = "", val taskOwner: Boolean = false, val notebooks: Boolean = false, val scheduled: Boolean = false)
+data class AccountInfo(val task: Boolean, val hasPassword: Boolean, val accountId: String = "", val taskOwner: Boolean = false, val notebooks: Boolean = false, val scheduled: Boolean = false, val images: Boolean = false)
 
 data class NotebookSummary(val id: String, val name: String, val count: Int = 0)
 data class OpenNotebook(val notebook: NotebookSummary, val chats: List<ChatSummary>)
+
+data class ChatImage(val id: String, val title: String, val conversationId: String, val at: String) {
+    fun localTime(): String = runCatching {
+        java.time.Instant.parse(at).atZone(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("d MMM, h:mm a"))
+    }.getOrDefault(at)
+}
 
 data class ScheduledRun(
     val id: String,
@@ -534,6 +542,7 @@ object Api {
             taskOwner = json.optBoolean("taskOwner", false),
             notebooks = json.optBoolean("notebooks", false),
             scheduled = json.optBoolean("scheduled", false),
+            images = json.optBoolean("images", false),
             hasPassword = json.optBoolean("hasPassword", true),
         )
     }
@@ -577,6 +586,47 @@ object Api {
             if (error.code != 401 || !refresh(context)) throw error
             post(path, body, TokenStore.access(context), 18_000)
         }
+    }
+
+    fun imageList(context: Context): ApiResult<List<ChatImage>> = guard {
+        val used = TokenStore.access(context) ?: throw HttpError(401, "{}")
+        val rows = post("/api/images/list", JSONObject(), used, 18_000).getJSONArray("images")
+        (0 until rows.length()).map {
+            val row = rows.getJSONObject(it)
+            ChatImage(row.getString("id"), row.optString("title", "New chat"),
+                row.optString("conversationId"), row.optString("at"))
+        }
+    }
+
+    /** The picture itself, decoded for the viewer. A broken one returns null rather than a placeholder. */
+    fun imageOpen(context: Context, id: String): ApiResult<androidx.compose.ui.graphics.ImageBitmap?> = guard {
+        val used = TokenStore.access(context) ?: throw HttpError(401, "{}")
+        val dataUrl = post("/api/images/get", JSONObject().put("id", id), used, 30_000).getString("dataUrl")
+        decodeDataUrl(dataUrl)
+    }
+
+    /** A small decode for the grid: the same picture, sampled down so a list stays light. */
+    fun imageThumb(context: Context, id: String): ApiResult<androidx.compose.ui.graphics.ImageBitmap?> = guard {
+        val used = TokenStore.access(context) ?: throw HttpError(401, "{}")
+        val dataUrl = post("/api/images/get", JSONObject().put("id", id), used, 30_000).getString("dataUrl")
+        val comma = dataUrl.indexOf(',')
+        if (comma <= 0) null else {
+            val bytes = android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT)
+            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+            var sample = 1
+            while (bounds.outWidth / (sample * 2) >= 320 && bounds.outHeight / (sample * 2) >= 320) sample *= 2
+            val options = android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+            android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
+        }
+    }
+
+    private fun decodeDataUrl(dataUrl: String): androidx.compose.ui.graphics.ImageBitmap? {
+        val comma = dataUrl.indexOf(',')
+        if (comma <= 0) return null
+        val bytes = android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT)
+        val bitmap = android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+        return bitmap.asImageBitmap()
     }
 
     fun scheduledList(context: Context): ApiResult<List<ScheduledRun>> = guard {
