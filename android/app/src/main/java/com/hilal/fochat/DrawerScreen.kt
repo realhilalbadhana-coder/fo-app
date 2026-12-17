@@ -82,7 +82,7 @@ fun DrawerPanel(
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             DrawerRow(AIcons.library, "Library", onClick = onLibrary)
-            DrawerRow(AIcons.more, "Choose model", onClick = onChooseModel)
+            DrawerRow(AIcons.swap, "Choose model", onClick = onChooseModel)
             if (scheduledEnabled && onScheduled != null) DrawerRow(AIcons.clock, "Scheduled", onClick = onScheduled)
             if (imagesEnabled && onImages != null) DrawerRow(AIcons.image, "Images", onClick = onImages)
             if (studentsEnabled && onStudents != null) DrawerRow(AIcons.cap, "Students", onClick = onStudents)
@@ -94,19 +94,19 @@ fun DrawerPanel(
                 notebooks.take(4).forEach { notebook ->
                     DrawerRow(AIcons.notebook, notebook.name) { onOpenNotebook(notebook) }
                 }
-                DrawerRow(AIcons.more, "All notebooks", muted = true, onClick = onAllNotebooks)
+                DrawerRow(AIcons.list, "All notebooks", muted = true, onClick = onAllNotebooks)
                 Spacer(Modifier.height(26.dp))
             }
             Text("Chats", color = Light.textSecondary, fontSize = 14.sp)
             Spacer(Modifier.height(13.dp))
             DrawerRow(AIcons.plus, "New chat", onClick = onNewChat)
             chats.take(4).forEach { chat ->
-                DrawerRow(AIcons.notebook, chat.title, pinned = chat.pinned) { onOpenConversation(chat) }
+                DrawerRow(AIcons.chat, chat.title, pinned = chat.pinned) { onOpenConversation(chat) }
             }
             if (chats.isEmpty() && chatsNote != null) {
                 Text(chatsNote, color = Light.textSecondary, fontSize = 14.sp, modifier = Modifier.padding(vertical = 9.dp))
             }
-            DrawerRow(AIcons.more, "All chats", muted = true, onClick = onAllChats)
+            DrawerRow(AIcons.list, "All chats", muted = true, onClick = onAllChats)
             Spacer(Modifier.height(8.dp))
         }
         Row(
@@ -205,7 +205,7 @@ internal fun DrawerHistory(
             if (note != null) Text(note, color = Light.textSecondary, fontSize = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
             LazyColumn {
                 items(visible, key = { (if (it.isTask) "task:" else "chat:") + it.id }) { chat ->
-                    DrawerRow(AIcons.notebook, chat.title, pinned = chat.pinned) { onOpen(chat) }
+                    DrawerRow(AIcons.chat, chat.title, pinned = chat.pinned) { onOpen(chat) }
                 }
             }
         }
