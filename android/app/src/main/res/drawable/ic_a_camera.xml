@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols, Apache License 2.0. Source: github.com/google/material-design-icons
-     symbols/web/photo_camera/materialsymbolsoutlined/photo_camera_24px.svg (outlined, weight 400, optical size 24).
+<!-- Material Symbols Rounded, Apache License 2.0. Source: github.com/google/material-design-icons
+     symbols/web/photo_camera/materialsymbolsrounded/photo_camera_wght300_24px.svg (rounded, weight 300, optical size 24).
      Do not edit by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="960" android:viewportHeight="960">
     <group android:translateY="960">
-        <path android:fillColor="#FF000000" android:pathData="M480-260q75 0 127.5-52.5T660-440q0-75-52.5-127.5T480-620q-75 0-127.5 52.5T300-440q0 75 52.5 127.5T480-260Zm0-80q-42 0-71-29t-29-71q0-42 29-71t71-29q42 0 71 29t29 71q0 42-29 71t-71 29ZM160-120q-33 0-56.5-23.5T80-200v-480q0-33 23.5-56.5T160-760h126l74-80h240l74 80h126q33 0 56.5 23.5T880-680v480q0 33-23.5 56.5T800-120H160Zm0-80h640v-480H638l-73-80H395l-73 80H160v480Zm320-240Z"/>
+        <path android:fillColor="#FF000000" android:pathData="M480-275.39q68.85 0 116.73-47.88 47.88-47.88 47.88-116.73t-47.88-116.73Q548.85-604.61 480-604.61t-116.73 47.88Q315.39-508.85 315.39-440t47.88 116.73q47.88 47.88 116.73 47.88Zm0-59.99q-44.31 0-74.46-30.16-30.16-30.15-30.16-74.46 0-44.31 30.16-74.46 30.15-30.16 74.46-30.16 44.31 0 74.46 30.16 30.16 30.15 30.16 74.46 0 44.31-30.16 74.46-30.15 30.16-74.46 30.16ZM172.31-140Q142-140 121-161q-21-21-21-51.31v-455.38Q100-698 121-719q21-21 51.31-21h122.15l52.31-56.69q9.85-10.85 23.81-17.08Q384.54-820 400-820h160q15.46 0 29.42 6.23t23.81 17.08L665.54-740h122.15Q818-740 839-719q21 21 21 51.31v455.38Q860-182 839-161q-21 21-51.31 21H172.31Zm0-60h615.38q5.39 0 8.85-3.46t3.46-8.85v-455.38q0-5.39-3.46-8.85t-8.85-3.46H638.77l-73.39-80H394.62l-73.39 80H172.31q-5.39 0-8.85 3.46t-3.46 8.85v455.38q0 5.39 3.46 8.85t8.85 3.46ZM480-440Z"/>
     </group>
 </vector>
