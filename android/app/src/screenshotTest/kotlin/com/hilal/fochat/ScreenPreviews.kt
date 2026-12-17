@@ -619,3 +619,35 @@ fun NotebookOpenPreview() {
         ChatSummary("chat2", "Revision checklist", "", 4, false),
     )))
 }
+
+private val scheduledFixture = listOf(
+    ScheduledRun("run1", "Morning brief", "Summarise what I have today", "2026-12-17T04:00:00Z", "scheduled"),
+    ScheduledRun("run2", "Revision plan", "Plan revision for my exam", "2026-12-16T13:30:00Z", "done"),
+    ScheduledRun("run3", "Weekly check", "List what I finished", "2026-12-16T03:00:00Z", "failed", error = "The model did not answer."),
+)
+
+@Preview(name = "scheduled-list", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun ScheduledListPreview() {
+    ScheduledView(runs = scheduledFixture)
+}
+
+@Preview(name = "scheduled-composer", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun ScheduledComposerPreview() {
+    Box(Modifier.fillMaxSize().background(Light.page)) {
+        ScheduledComposer()
+    }
+}
+
+@Preview(name = "drawer-with-scheduled", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun DrawerWithScheduled() {
+    DrawerPanel(
+        simulatedInsets = androidx.compose.foundation.layout.PaddingValues(top = 26.dp, bottom = 35.dp),
+        scheduledEnabled = true, onScheduled = {},
+        notebooks = listOf(NotebookSummary("book1", "Study notes", 2)),
+        onNewNotebook = {}, onAllNotebooks = {},
+        chats = listOf(ChatSummary("chat1", "Python list comprehensions", "", 2, false)),
+    )
+}
