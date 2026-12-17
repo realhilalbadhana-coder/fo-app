@@ -98,6 +98,26 @@ data class AccountInfo(val task: Boolean, val hasPassword: Boolean, val accountI
 data class NotebookSummary(val id: String, val name: String, val count: Int = 0)
 data class OpenNotebook(val notebook: NotebookSummary, val chats: List<ChatSummary>)
 
+data class SettingsUsage(
+    val taskRuns: Int, val taskLimit: Int, val modelCalls: Int, val chars: Int,
+    val chats: Int, val notebooks: Int, val images: Int, val scheduled: Int, val facts: Int,
+)
+
+data class SettingsOverview(
+    val email: String,
+    val name: String,
+    val accountId: String,
+    val usage: SettingsUsage,
+    val prefs: Map<String, Boolean>,
+    val theme: String,
+    val memory: List<String>,
+    val models: List<String>,
+    val appVersion: String,
+    val serverName: String,
+)
+
+data class WebReadResult(val url: String, val title: String, val status: Int)
+
 data class ChatImage(val id: String, val title: String, val conversationId: String, val at: String) {
     fun localTime(): String = runCatching {
         java.time.Instant.parse(at).atZone(java.time.ZoneId.systemDefault())
@@ -567,6 +587,76 @@ object Api {
             if (error.code != 401 || !refresh(context)) throw error
             post(path, body, TokenStore.access(context), 18_000)
         }
+    }
+
+    private fun settingsCall(context: Context, action: String, body: JSONObject = JSONObject()): JSONObject {
+        val used = TokenStore.access(context) ?: throw HttpError(401, "{}")
+        val path = "/api/settings/" + action
+        return try {
+            post(path, body, used, 30_000)
+        } catch (error: HttpError) {
+            if (error.code != 401 || !refresh(context)) throw error
+            post(path, body, TokenStore.access(context), 30_000)
+        }
+    }
+
+    fun settingsOverview(context: Context): ApiResult<SettingsOverview> = guard {
+        val json = settingsCall(context, "overview")
+        val usage = json.getJSONObject("usage")
+        val prefs = json.optJSONObject("prefs")
+        val facts = json.optJSONArray("memory") ?: JSONArray()
+        val models = json.optJSONArray("models") ?: JSONArray()
+        val about = json.optJSONObject("about")
+        SettingsOverview(
+            email = json.getJSONObject("account").optString("email"),
+            name = json.getJSONObject("account").optString("name"),
+            accountId = TokenStore.accountId(context).orEmpty(),
+            usage = SettingsUsage(
+                taskRuns = usage.optInt("taskRuns"), taskLimit = usage.optInt("taskLimit"),
+                modelCalls = usage.optInt("modelCalls"), chars = usage.optInt("chars"),
+                chats = usage.optInt("chats"), notebooks = usage.optInt("notebooks"),
+                images = usage.optInt("images"), scheduled = usage.optInt("scheduled"),
+                facts = usage.optInt("facts"),
+            ),
+            prefs = buildMap {
+                prefs?.keys()?.forEach { key -> put(key, prefs.optBoolean(key)) }
+            },
+            theme = json.optString("theme", "warm"),
+            memory = (0 until facts.length()).map { facts.optString(it) },
+            models = (0 until models.length()).map { models.optString(it) },
+            appVersion = about?.optString("app").orEmpty(),
+            serverName = about?.optString("server").orEmpty(),
+        )
+    }
+
+    fun settingsPrefs(context: Context, body: JSONObject): ApiResult<Boolean> = guard {
+        settingsCall(context, "prefs", body)
+        true
+    }
+
+    fun settingsMemory(context: Context, add: String? = null, remove: String? = null): ApiResult<List<String>> = guard {
+        val body = JSONObject()
+        if (add != null) body.put("add", add)
+        if (remove != null) body.put("remove", remove)
+        val rows = settingsCall(context, "memory", body).optJSONArray("facts") ?: JSONArray()
+        (0 until rows.length()).map { rows.optString(it) }
+    }
+
+    fun settingsReport(context: Context, text: String): ApiResult<Boolean> = guard {
+        settingsCall(context, "report", JSONObject().put("text", text)).optBoolean("saved")
+    }
+
+    fun settingsWebTest(context: Context): ApiResult<WebReadResult> = guard {
+        val json = settingsCall(context, "web-test")
+        WebReadResult(json.optString("url"), json.optString("title"), json.optInt("status"))
+    }
+
+    fun settingsExport(context: Context): ApiResult<String> = guard {
+        settingsCall(context, "export").toString(2)
+    }
+
+    fun settingsClearHistory(context: Context): ApiResult<Int> = guard {
+        settingsCall(context, "clear-history").optInt("removed")
     }
 
     private fun scheduledRow(obj: JSONObject) = ScheduledRun(
