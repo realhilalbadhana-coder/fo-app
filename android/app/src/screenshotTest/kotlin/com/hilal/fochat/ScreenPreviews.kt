@@ -651,3 +651,20 @@ fun DrawerWithScheduled() {
         chats = listOf(ChatSummary("chat1", "Python list comprehensions", "", 2, false)),
     )
 }
+
+private val imageFixture = listOf(
+    ChatImage("img1", "Python list comprehensions", "chat1", "2026-12-17T04:10:00Z"),
+    ChatImage("img2", "Weekend packing list", "chat2", "2026-12-16T13:00:00Z"),
+)
+
+@Preview(name = "images-grid", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun ImagesGridPreview() {
+    ImagesWorkspace(images = imageFixture)
+}
+
+@Preview(name = "images-empty", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun ImagesEmptyPreview() {
+    ImagesWorkspace()
+}
