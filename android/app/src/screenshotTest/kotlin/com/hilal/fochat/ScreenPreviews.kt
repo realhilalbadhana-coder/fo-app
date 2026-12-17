@@ -668,3 +668,23 @@ fun ImagesGridPreview() {
 fun ImagesEmptyPreview() {
     ImagesWorkspace()
 }
+
+@Preview(name = "students-start", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun StudentsStartPreview() {
+    StudyWorkspace()
+}
+
+@Preview(name = "drawer-all-rows", widthDp = 360, heightDp = 800, showBackground = true)
+@Composable
+fun DrawerAllRows() {
+    DrawerPanel(
+        simulatedInsets = androidx.compose.foundation.layout.PaddingValues(top = 26.dp, bottom = 35.dp),
+        scheduledEnabled = true, onScheduled = {},
+        imagesEnabled = true, onImages = {},
+        studentsEnabled = true, onStudents = {},
+        notebooks = listOf(NotebookSummary("book1", "Study notes", 2)),
+        onNewNotebook = {}, onAllNotebooks = {},
+        chats = listOf(ChatSummary("chat1", "Python list comprehensions", "", 2, false)),
+    )
+}
