@@ -135,6 +135,7 @@ private fun App() {
     var notebooksEnabled by remember { mutableStateOf(false) }
     var scheduledEnabled by remember { mutableStateOf(false) }
     var imagesEnabled by remember { mutableStateOf(false) }
+    var studentsEnabled by remember { mutableStateOf(false) }
     var route by remember { mutableStateOf(DaxRoute.HOME) }
     var openChatId by remember { mutableStateOf<String?>(null) }
     var openTaskId by remember { mutableStateOf<String?>(null) }
@@ -168,6 +169,7 @@ private fun App() {
         notebooksEnabled = false
         scheduledEnabled = false
         imagesEnabled = false
+        studentsEnabled = false
         hasPassword = true
         signedIn = false
     }
@@ -192,6 +194,7 @@ private fun App() {
             notebooksEnabled = result.value.notebooks
             scheduledEnabled = result.value.scheduled
             imagesEnabled = result.value.images
+            studentsEnabled = result.value.students
             if (!taskEnabled && route == DaxRoute.TASK) goHome()
             hasPassword = result.value.hasPassword
             if (result.value.accountId.isNotBlank()) TokenStore.setAccountId(context, result.value.accountId)
@@ -241,6 +244,7 @@ private fun App() {
                 notebooksEnabled = notebooksEnabled,
                 scheduledEnabled = scheduledEnabled,
                 imagesEnabled = imagesEnabled,
+                studentsEnabled = studentsEnabled,
                 hasPassword = hasPassword,
                 onVoiceStart = { voiceOnEntry = true; route = DaxRoute.CHAT },
                 onPickStart = { pickOnEntry = true; route = DaxRoute.CHAT },
