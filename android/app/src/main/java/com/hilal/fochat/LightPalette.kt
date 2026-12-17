@@ -67,8 +67,12 @@ object Light {
     )
 
     /** Applies a stored preference name. Anything unknown falls back to the warm theme. */
-    fun applyTheme(name: String) {
-        val chosen = if (name == "dim") dimTheme else warmTheme
+    fun applyTheme(name: String, systemDark: Boolean = false) {
+        val chosen = when (name) {
+            "dim" -> dimTheme
+            "system" -> if (systemDark) dimTheme else warmTheme
+            else -> warmTheme
+        }
         page = chosen.getValue("page"); gradTop = chosen.getValue("gradTop"); gradBottom = chosen.getValue("gradBottom")
         chatGradTop = chosen.getValue("chatGradTop"); chatGradBottom = chosen.getValue("chatGradBottom")
         ink = chosen.getValue("ink"); text = chosen.getValue("text"); textSecondary = chosen.getValue("textSecondary")
@@ -77,5 +81,5 @@ object Light {
         version += 1
     }
 
-    val themeNames = listOf("warm" to "Warm ivory", "dim" to "Dim")
+    val themeNames = listOf("system" to "System", "warm" to "Warm ivory", "dim" to "Dim")
 }
