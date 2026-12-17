@@ -58,6 +58,7 @@ fun TaskThreadScreen(
     draft: String = "",
     onDraftChange: (String) -> Unit = {},
     onSend: () -> Unit = {},
+    onBrowse: (() -> Unit)? = null,
     onStop: (() -> Unit)? = null,
     onBack: () -> Unit = {},
     onNewTask: (() -> Unit)? = null,
@@ -153,6 +154,7 @@ fun TaskThreadScreen(
                 value = draft,
                 onValueChange = onDraftChange,
                 onSend = onSend,
+                onBrowse = onBrowse,
                 placeholder = composerPrompt,
                 busy = thinking,
                 onStop = onStop,
@@ -231,6 +233,7 @@ fun TaskThreadState(
     var stopping by remember { mutableStateOf(false) }
     var footnoteNote by remember { mutableStateOf<String?>(null) }
     var titleText by remember { mutableStateOf("Task") }
+    var readerOpen by remember { mutableStateOf(false) }
     val openingTranscript = openConversationId != null
 
     fun finishWith(text: String, isError: Boolean, markStopped: Boolean) {
@@ -286,9 +289,15 @@ fun TaskThreadState(
         }
     }
 
-    fun send() {
-        val text = draft.trim()
-        if (text.isEmpty() || running || openingTranscript) return
+    fun send(pageUrl: String? = null, pageText: String? = null) {
+        val typedText = draft.trim()
+        if (typedText.isEmpty() && pageText == null) return
+        if (running || openingTranscript) return
+        val text = when {
+            typedText.isNotEmpty() -> typedText
+            pageUrl != null -> "Answer this from the page I opened: $pageUrl"
+            else -> return
+        }
         draft = ""
         messages = messages + ThreadMessage(fromUser = true, text = text)
         running = true
@@ -296,7 +305,14 @@ fun TaskThreadState(
         activity = "Sending"
         footnoteNote = null
         scope.launch {
-            when (val result = withContext(Dispatchers.IO) { Api.taskSend(context, text, conversationId) }) {
+            val call = withContext(Dispatchers.IO) {
+                if (pageText != null) {
+                    Api.taskSendWithPage(context, text, pageUrl.orEmpty(), pageText, conversationId)
+                } else {
+                    Api.taskSend(context, text, conversationId)
+                }
+            }
+            when (val result = call) {
                 is ApiResult.Ok -> {
                     val value = result.value
                     val id = value.conversationId.takeIf { it.isNotBlank() } ?: conversationId
@@ -370,6 +386,15 @@ fun TaskThreadState(
         }
     }
 
+    if (readerOpen) {
+        PageReader(
+            startUrl = "https://",
+            onClose = { readerOpen = false },
+            onHandOver = { url, text -> readerOpen = false; send(url, text) },
+        )
+        return
+    }
+
     TaskThreadScreen(
         messages = messages,
         thinking = running || openingTranscript,
@@ -378,6 +403,7 @@ fun TaskThreadState(
         draft = draft,
         onDraftChange = { draft = it },
         onSend = { send() },
+        onBrowse = if (owner) ({ readerOpen = true }) else null,
         onStop = if (!owner && running && !stopping && conversationId != null) ({ stop() }) else null,
         activityLine = when {
             openingTranscript -> "Opening\u2026"
