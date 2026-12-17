@@ -126,7 +126,7 @@ fun SettingsScreen(
                 SettingsToggleRow(AIcons.bulb, "Notifications", data?.prefs?.get("notifications") ?: true) { on ->
                     changePrefs("notifications" to on)
                 }
-                SettingsRow(AIcons.notebook, "Asterion memory", value = data?.let { "${it.usage.facts} saved" }) { panel = SettingsPanel.MEMORY }
+                SettingsRow(AIcons.bookOpen, "Asterion memory", value = data?.let { "${it.usage.facts} saved" }) { panel = SettingsPanel.MEMORY }
                 SettingsRow(AIcons.lineFace, "Avatar") { onOpenProfile() }
                 SettingsRow(AIcons.lineWrench, "Task settings") { panel = SettingsPanel.TASK }
                 SettingsRow(AIcons.lineChart, "Model choice", value = ModelChoice.label) { onOpenModel() }
@@ -146,7 +146,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                SettingsRow(AIcons.library, "Notebooks") { onOpenNotebooks() }
+                SettingsRow(AIcons.notebook, "Notebooks") { onOpenNotebooks() }
             }
             Spacer(Modifier.height(22.dp))
             SettingsCard {
