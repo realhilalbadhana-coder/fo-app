@@ -1,6 +1,8 @@
 package com.hilal.fochat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -788,6 +790,37 @@ fun PageReaderPreview() {
     ) {
         Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
             Text("The page he opened, on his own connection", color = Color(0xFF6B6459), fontSize = 14.sp)
+        }
+    }
+}
+
+@Preview(name = "icon-sheet", widthDp = 400, heightDp = 900, showBackground = true)
+@Composable
+fun IconSheetPreview() {
+    val rows = listOf(
+        "menu" to AIcons.menu, "pencil" to AIcons.pencil, "more" to AIcons.more, "plus" to AIcons.plus,
+        "mic" to AIcons.mic, "waveform" to AIcons.waveform, "image" to AIcons.image, "camera" to AIcons.camera,
+        "video" to AIcons.video, "music" to AIcons.music, "canvas" to AIcons.canvas, "library" to AIcons.library,
+        "clock" to AIcons.clock, "cap" to AIcons.cap, "notebook" to AIcons.notebook, "gear" to AIcons.gear,
+        "thumbUp" to AIcons.thumbUp, "thumbDown" to AIcons.thumbDown, "copy" to AIcons.copy, "share" to AIcons.share,
+        "speaker" to AIcons.speaker, "chevronDown" to AIcons.chevronDown, "close" to AIcons.close, "search" to AIcons.search,
+        "arrowDown" to AIcons.arrowDown, "bulb" to AIcons.bulb, "notif" to AIcons.notif, "pin" to AIcons.pin,
+        "pencilDotted" to AIcons.pencilDotted, "filter" to AIcons.filter, "globe" to AIcons.globe, "moon" to AIcons.moon,
+        "back" to AIcons.back, "arrowUp" to AIcons.arrowUp, "stop" to AIcons.stop, "retry" to AIcons.retry,
+        "tick" to AIcons.tick, "face" to AIcons.lineFace, "person" to AIcons.linePerson, "mask" to AIcons.lineMask,
+        "chart" to AIcons.lineChart, "wrench" to AIcons.lineWrench, "chat" to AIcons.chat, "bookOpen" to AIcons.bookOpen,
+        "swap" to AIcons.swap, "list" to AIcons.list,
+    )
+    Column(Modifier.fillMaxSize().background(Light.page).padding(10.dp)) {
+        rows.chunked(6).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                row.forEach { (label, icon) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        AIcon(icon, contentDescription = label, tint = Light.ink, size = 26.dp)
+                        Text(label, color = Light.textSecondary, fontSize = 8.sp, maxLines = 1)
+                    }
+                }
+            }
         }
     }
 }
