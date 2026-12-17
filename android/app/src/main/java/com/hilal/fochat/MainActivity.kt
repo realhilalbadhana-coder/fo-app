@@ -29,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -85,7 +86,24 @@ class MainActivity : ComponentActivity() {
             window.isStatusBarContrastEnforced = false
         }
         setContent {
-            MaterialTheme {
+            MaterialTheme(colorScheme = lightColorScheme(
+                primary = Light.accent,
+                onPrimary = Light.white,
+                primaryContainer = Light.accentTint,
+                onPrimaryContainer = Light.ink,
+                secondary = Light.inkSoft,
+                onSecondary = Light.white,
+                secondaryContainer = Light.chipWarm,
+                onSecondaryContainer = Light.ink,
+                background = Light.page,
+                onBackground = Light.ink,
+                surface = Light.card,
+                onSurface = Light.ink,
+                surfaceVariant = Light.tile,
+                onSurfaceVariant = Light.textSecondary,
+                outline = Light.inkSoft,
+                error = Light.danger,
+            )) {
                 Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) { App() }
             }
         }
