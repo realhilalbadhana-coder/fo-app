@@ -93,7 +93,7 @@ class ChatStreamHandle {
 data class SignupResult(val accountId: String, val recoveryCode: String)
 
 /** What the server says about this account: may it see the Task tab, does it have a password. */
-data class AccountInfo(val task: Boolean, val hasPassword: Boolean, val accountId: String = "", val taskOwner: Boolean = false, val notebooks: Boolean = false, val scheduled: Boolean = false, val images: Boolean = false)
+data class AccountInfo(val task: Boolean, val hasPassword: Boolean, val accountId: String = "", val taskOwner: Boolean = false, val notebooks: Boolean = false, val scheduled: Boolean = false, val images: Boolean = false, val students: Boolean = false)
 
 data class NotebookSummary(val id: String, val name: String, val count: Int = 0)
 data class OpenNotebook(val notebook: NotebookSummary, val chats: List<ChatSummary>)
@@ -543,6 +543,7 @@ object Api {
             notebooks = json.optBoolean("notebooks", false),
             scheduled = json.optBoolean("scheduled", false),
             images = json.optBoolean("images", false),
+            students = json.optBoolean("students", false),
             hasPassword = json.optBoolean("hasPassword", true),
         )
     }
