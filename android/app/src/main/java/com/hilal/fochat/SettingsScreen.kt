@@ -1,26 +1,33 @@
 package com.hilal.fochat
 
+import androidx.activity.compose.BackHandler
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.systemBars
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,23 +36,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** Which detail the screen is showing over the list. */
+internal enum class SettingsPanel {
+    NONE, ACCOUNT, USAGE, MEMORY, TASK, MODEL, THEME, VOICE, BROWSER, IMPORT, CONTACT,
+    HISTORY, EXPORT, PRIVACY, HELP, REPORT, ABOUT, UPDATES,
+}
+
 /**
- * Settings in the light language: who you are signed in as, sign out, and delete account
- * as an inline confirm with our own field, never a stock dialog.
+ * The Settings list, in the same groups and order as the reference: a first card, then
+ * Preferences, then one card with Browser, then Data and privacy, then Get support.
+ * Every row opens a real action on the account; nothing here is a local-only toggle.
  */
 @Composable
 fun SettingsScreen(
@@ -54,243 +67,194 @@ fun SettingsScreen(
     hasPassword: Boolean = true,
     accountIdOverride: String? = null,
     emailOverride: String? = null,
+    onOpenProfile: () -> Unit = {},
+    onOpenImages: () -> Unit = {},
+    onOpenNotebooks: () -> Unit = {},
+    onOpenModel: () -> Unit = {},
 ) {
-    val context = LocalContext.current
+    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var confirming by remember { mutableStateOf(false) }
-    var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
+    var overview by remember { mutableStateOf<SettingsOverview?>(null) }
+    var panel by remember { mutableStateOf(SettingsPanel.NONE) }
     var busy by remember { mutableStateOf(false) }
-    val email = remember { emailOverride ?: runCatching { TokenStore.email(context) }.getOrNull().orEmpty() }
-    var accountId by remember { mutableStateOf(accountIdOverride ?: runCatching { TokenStore.accountId(context) }.getOrNull().orEmpty()) }
-    // Ask the server for the real id every time Settings opens, so it shows even when the
-    // stored copy is missing, and never relies on a value from an earlier session.
-    androidx.compose.runtime.LaunchedEffect(Unit) {
-        if (accountIdOverride != null) return@LaunchedEffect
-        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Api.taskAllowed(context) }
-        if (result is ApiResult.Ok && result.value.accountId.isNotBlank()) {
-            accountId = result.value.accountId
-            TokenStore.setAccountId(context, result.value.accountId)
+    var notice by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableStateOf(0) }
+
+    LaunchedEffect(reload) {
+        when (val result = withContext(Dispatchers.IO) { Api.settingsOverview(ctx) }) {
+            is ApiResult.Ok -> { overview = result.value; Light.applyTheme(result.value.theme) }
+            is ApiResult.Failure -> notice = result.message
         }
     }
-    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
-    val version = BuildConfig.VERSION_NAME
 
-    Box(Modifier.fillMaxSize()) {
-        LightPageBackground()
+    fun changePrefs(vararg pairs: Pair<String, Any>) {
+        scope.launch {
+            val body = org.json.JSONObject()
+            pairs.forEach { (key, value) -> body.put(key, value) }
+            val result = withContext(Dispatchers.IO) { Api.settingsPrefs(ctx, body) }
+            if (result is ApiResult.Failure) notice = result.message else reload++
+        }
+    }
+
+    BackHandler { if (panel != SettingsPanel.NONE) panel = SettingsPanel.NONE else onBack() }
+
+    Box(Modifier.fillMaxSize().background(Light.page)) {
         Column(
-            Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.systemBars)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         ) {
-            Spacer(Modifier.height(18.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButtonTint(AIcons.back, "Back", Light.ink, 24, onClick = onBack)
-                Spacer(Modifier.width(6.dp))
-                Text("Settings", color = Light.ink, fontSize = 26.sp, fontWeight = FontWeight.Medium)
+            Spacer(Modifier.height(12.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButtonTint(AIcons.back, "Back", onClick = onBack)
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Text("Settings", color = Light.ink, fontSize = 18.sp)
+                }
+                Spacer(Modifier.width(44.dp))
             }
-            Spacer(Modifier.height(26.dp))
-
-            Text("Account", color = Light.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
-            Spacer(Modifier.height(8.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Light.white),
-            ) {
-                Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp)) {
-                    Text("Signed in as", color = Light.inkSoft, fontSize = 13.sp)
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = email.ifBlank { "This device" },
-                        color = Light.ink,
-                        fontSize = 17.sp,
-                    )
-                    if (accountId.isNotBlank()) {
-                        Spacer(Modifier.height(12.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text("Account ID", color = Light.inkSoft, fontSize = 13.sp)
-                                Spacer(Modifier.height(3.dp))
-                                Text(
-                                    accountId,
-                                    color = Light.ink,
-                                    fontSize = 14.sp,
-                                    fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .clip(RoundedCornerShape(50))
-                                    .background(Light.tile)
-                                    .pressable {
-                                        clipboard.setText(androidx.compose.ui.text.AnnotatedString(accountId))
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                AIcon(AIcons.copy, contentDescription = "Copy the account id", tint = Light.ink, size = 18.dp)
-                            }
-                        }
-                    }
-                }
-                Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(1.dp).background(Light.hairline))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pressable {
-                            if (busy) return@pressable
-                            busy = true
-                            scope.launch {
-                                withContext(Dispatchers.IO) { Api.signOutEverywhere(context) }
-                                busy = false
-                                onSignedOut()
-                            }
-                        }
-                        .padding(horizontal = 22.dp, vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(if (busy) "Signing out…" else "Sign out", color = Light.ink, fontSize = 17.sp)
-                }
+            Spacer(Modifier.height(14.dp))
+            val data = overview
+            SettingsCard {
+                SettingsRow(AIcons.linePerson, "Manage account") { panel = SettingsPanel.ACCOUNT }
+                SettingsRow(AIcons.clock, "Usage limits") { panel = SettingsPanel.USAGE }
             }
-
-            Spacer(Modifier.height(26.dp))
-            Text("Your data", color = Light.inkSoft, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
-            Spacer(Modifier.height(8.dp))
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .shadow(14.dp, RoundedCornerShape(24.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Light.white),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .pressable {
-                            error = null
-                            password = ""
-                            confirming = true
-                        }
-                        .padding(horizontal = 22.dp, vertical = 18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Delete account", color = Light.danger, fontSize = 17.sp)
+            SettingsGroup("Preferences")
+            SettingsCard {
+                SettingsToggleRow(AIcons.bulb, "Notifications", data?.prefs?.get("notifications") ?: true) { on ->
+                    changePrefs("notifications" to on)
                 }
-                Text(
-                    "Deleting wipes your account, your chat memory and everything stored about you. It cannot be undone.",
-                    color = Light.inkSoft,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
-                    modifier = Modifier.padding(horizontal = 22.dp).padding(bottom = 18.dp),
-                )
-                if (confirming) {
-                    Box(Modifier.fillMaxWidth().padding(horizontal = 22.dp).height(1.dp).background(Light.hairline))
-                    Column(Modifier.padding(horizontal = 22.dp, vertical = 18.dp)) {
-                    Text(
-                        if (hasPassword) "This cannot be undone. Type your password to confirm."
-                        else "This cannot be undone. Type DELETE to confirm.",
-                        color = Light.textSecondary,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                    )
-                    Spacer(Modifier.height(18.dp))
-                    Text(
-                        if (hasPassword) "Password" else "Confirmation",
-                        color = Light.textSecondary,
-                        fontSize = 12.sp,
-                    )
-                    Spacer(Modifier.height(6.dp))
-                    Box(Modifier.fillMaxWidth()) {
-                        if (password.isEmpty()) {
-                            Text(
-                                if (hasPassword) "Your password" else "DELETE",
-                                color = Light.textSecondary,
-                                fontSize = 15.sp,
-                            )
-                        }
-                        BasicTextField(
-                            value = password,
-                            onValueChange = { password = it },
-                            singleLine = true,
-                            enabled = !busy,
-                            textStyle = TextStyle(color = Light.text, fontSize = 15.sp),
-                            cursorBrush = SolidColor(Light.accent),
-                            visualTransformation = if (hasPassword) PasswordVisualTransformation() else VisualTransformation.None,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = if (hasPassword) KeyboardType.Password else KeyboardType.Text,
+                SettingsRow(AIcons.notebook, "Asterion memory", value = data?.let { "${it.usage.facts} saved" }) { panel = SettingsPanel.MEMORY }
+                SettingsRow(AIcons.lineFace, "Avatar") { onOpenProfile() }
+                SettingsRow(AIcons.lineWrench, "Task settings") { panel = SettingsPanel.TASK }
+                SettingsRow(AIcons.lineChart, "Model choice", value = ModelChoice.label) { onOpenModel() }
+                SettingsRow(
+                    AIcons.pencilDotted, "Theme",
+                    value = Light.themeNames.firstOrNull { it.first == (data?.theme ?: "warm") }?.second,
+                ) { panel = SettingsPanel.THEME }
+                SettingsToggleRow(AIcons.speaker, "Voice", data?.prefs?.get("speakAnswers") ?: false) { on ->
+                    changePrefs("speakAnswers" to on)
+                }
+                SettingsRow(AIcons.image, "Media") { onOpenImages() }
+                SettingsRow(AIcons.gear, "Device controls") {
+                    runCatching {
+                        ctx.startActivity(
+                            android.content.Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.parse("package:" + ctx.packageName),
                             ),
-                            modifier = Modifier.fillMaxWidth(),
                         )
                     }
-                    Spacer(Modifier.height(8.dp))
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Light.iconWell))
-                    error?.let {
-                        Spacer(Modifier.height(10.dp))
-                        Text(it, color = Light.accent, fontSize = 13.sp)
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .background(Light.accentTint, RoundedCornerShape(50))
-                                .pressable {
-                                    if (busy || password.isBlank()) return@pressable
-                                    busy = true
-                                    scope.launch {
-                                        val result = withContext(Dispatchers.IO) {
-                                            if (hasPassword) {
-                                                Api.deleteAccount(context, password)
-                                            } else {
-                                                Api.deleteAccount(context, "", confirm = password.trim())
-                                            }
-                                        }
-                                        busy = false
-                                        when (result) {
-                                            is ApiResult.Ok -> onSignedOut()
-                                            is ApiResult.Failure -> error = result.message
-                                        }
-                                    }
-                                }
-                                .padding(horizontal = 18.dp, vertical = 11.dp),
-                        ) {
-                            Text(
-                                if (busy) "Deleting…" else "Delete my account",
-                                color = Light.accent,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Box(
-                            modifier = Modifier
-                                .pressable {
-                                    confirming = false
-                                    password = ""
-                                    error = null
-                                }
-                                .padding(horizontal = 14.dp, vertical = 11.dp),
-                        ) {
-                            Text("Cancel", color = Light.textSecondary, fontSize = 14.sp)
-                        }
-                    }
                 }
+                SettingsRow(AIcons.library, "Notebooks") { onOpenNotebooks() }
             }
+            Spacer(Modifier.height(22.dp))
+            SettingsCard {
+                SettingsRow(AIcons.search, "Browser", value = if (data?.prefs?.get("taskWeb") == true) "On" else "Off") { panel = SettingsPanel.BROWSER }
             }
-            Spacer(Modifier.height(28.dp))
-            Text(
-                "Asterion " + version,
-                color = Light.inkSoft,
-                fontSize = 13.sp,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 26.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            )
+            SettingsGroup("Data and privacy")
+            SettingsCard {
+                SettingsRow(AIcons.plus, "Import memory") { panel = SettingsPanel.IMPORT }
+                SettingsRow(AIcons.linePerson, "Contact info from your devices") { panel = SettingsPanel.CONTACT }
+                SettingsRow(AIcons.clock, "Chat history", value = data?.let { "${it.usage.chats}" }) { panel = SettingsPanel.HISTORY }
+                SettingsRow(AIcons.share, "Your data export") { panel = SettingsPanel.EXPORT }
+                SettingsRow(AIcons.lineMask, "Privacy Help Hub") { panel = SettingsPanel.PRIVACY }
+            }
+            SettingsGroup("Get support")
+            SettingsCard {
+                SettingsRow(AIcons.bulb, "Help") { panel = SettingsPanel.HELP }
+                SettingsRow(AIcons.lineWrench, "Report a problem") { panel = SettingsPanel.REPORT }
+                SettingsRow(AIcons.tick, "About") { panel = SettingsPanel.ABOUT }
+                SettingsRow(AIcons.clock, "Updates") { panel = SettingsPanel.UPDATES }
+            }
+            notice?.let {
+                Spacer(Modifier.height(14.dp))
+                Text(it, color = Light.textSecondary, fontSize = 13.sp)
+            }
+            Spacer(Modifier.height(16.dp))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.Top) {
+                AIcon(AIcons.bulb, tint = Light.textSecondary, size = 16.dp)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "Asterion keeps what you tell it on this account so answers fit you. " +
+                        "You can read or remove any of it under Asterion memory, and export everything under Your data export.",
+                    color = Light.textSecondary, fontSize = 12.sp, lineHeight = 18.sp,
+                )
+            }
+            Spacer(Modifier.height(30.dp))
         }
+
+        if (panel != SettingsPanel.NONE) {
+            Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x28614A31)).pressable { panel = SettingsPanel.NONE })
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+            SettingsDetail(
+                panel = panel,
+                data = overview,
+                busy = busy,
+                hasPassword = hasPassword,
+                email = emailOverride ?: overview?.email.orEmpty(),
+                onClose = { panel = SettingsPanel.NONE },
+                onChanged = { reload++ },
+                onTheme = { name -> changePrefs("theme" to name); Light.applyTheme(name) },
+                onSignedOut = onSignedOut,
+                onBusy = { busy = it },
+                onNotice = { notice = it },
+            )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsGroup(label: String) {
+    Spacer(Modifier.height(22.dp))
+    Text(label, color = Light.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp, bottom = 8.dp))
+}
+
+@Composable
+private fun SettingsCard(content: @Composable () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().shadow(10.dp, RoundedCornerShape(20.dp), ambientColor = Light.shadow, spotColor = Light.shadow)
+            .clip(RoundedCornerShape(20.dp)).background(Light.card),
+    ) { content() }
+}
+
+@Composable
+private fun SettingsRow(
+    @DrawableRes icon: Int,
+    label: String,
+    value: String? = null,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).pressable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AIcon(icon, tint = Light.ink, size = 21.dp)
+        Text(label, color = Light.ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).padding(start = 16.dp))
+        if (value != null) Text(value, color = Light.textSecondary, fontSize = 14.sp, maxLines = 1)
+        Spacer(Modifier.width(8.dp))
+        AIcon(
+            AIcons.chevronDown, tint = Light.textSecondary, size = 16.dp,
+            modifier = Modifier.rotate(-90f),
+        )
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(@DrawableRes icon: Int, label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        AIcon(icon, tint = Light.ink, size = 21.dp)
+        Text(label, color = Light.ink, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 16.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Light.white, checkedTrackColor = Light.accent,
+                uncheckedThumbColor = Light.white, uncheckedTrackColor = Light.hairline,
+            ),
+        )
     }
 }
