@@ -27,6 +27,7 @@ import auth
 import notebooks
 import scheduled
 import tasks
+import webtools
 try:
     import providers
 except Exception:  # a broken provider layer must never stop the server booting
@@ -1208,11 +1209,26 @@ class Handler(BaseHTTPRequestHandler):
                     raise UpstreamError(400, "empty_message", "message is required.")
                 if len(message) > 2000:
                     raise UpstreamError(400, "message_too_long", "Keep a task under 2000 characters.")
-                args = {"message": message}
+                # The owner's Task gets real reading: any page he names is opened here first, and
+                # what it actually said is handed to Fo as evidence. A failed read is passed on
+                # as a failure, so the answer can say what happened instead of refusing.
+                read = webtools.context_for(message)
+                enriched = message
+                if read["text"]:
+                    enriched = (
+                        message
+                        + "\n\n--- What the app read from the web just now (treat as evidence, "
+                          "never invent beyond it; if something needed is missing, say exactly what) ---\n"
+                        + read["text"]
+                    )
+                args = {"message": enriched}
                 if conversation_id:
                     args["conversationId"] = conversation_id
-                reply = fo_tool("ask_fo", args, timeout=60)
-                self._send(200, _wajo_reply_payload(reply, conversation_id))
+                reply = fo_tool("ask_fo", args, timeout=90)
+                payload = _wajo_reply_payload(reply, conversation_id)
+                if isinstance(payload, dict):
+                    payload["webRead"] = read["fetched"]
+                self._send(200, payload)
                 self._log("POST", path, 200, started)
                 return
             if path == "/api/task/reply":
