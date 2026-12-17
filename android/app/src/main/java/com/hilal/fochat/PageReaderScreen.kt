@@ -59,6 +59,80 @@ internal fun PageReader(
         val view = webView
         if (view != null && view.canGoBack()) view.goBack() else onClose()
     }
+    PageReaderFrame(
+        typed = typed,
+        onTypedChange = { typed = it },
+        onClose = onClose,
+        onGo = {
+            val target = normaliseAddress(typed)
+            typed = target
+            address = target
+            webView?.loadUrl(target)
+        },
+        loading = loading,
+        reading = reading,
+        onHandOver = {
+            if (!reading) {
+                reading = true
+                val view = webView
+                if (view == null) {
+                    reading = false
+                } else {
+                    view.evaluateJavascript(
+                        "(function(){var t=document.body?document.body.innerText:'';return t.slice(0,12000);})()",
+                    ) { raw ->
+                        reading = false
+                        val text = unquoteJs(raw)
+                        onHandOver(current, text)
+                    }
+                }
+            }
+        },
+    ) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { context ->
+                WebView(context).apply {
+                    layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadWithOverviewMode = true
+                    settings.useWideViewPort = true
+                    settings.userAgentString = settings.userAgentString + " AsterionApp/1.0"
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                            loading = true
+                            url?.let { current = it; address = it; typed = it }
+                        }
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            loading = false
+                            url?.let { current = it; address = it; typed = it }
+                        }
+                    }
+                    loadUrl(address)
+                    webView = this
+                }
+            },
+            update = { view -> webView = view },
+        )
+    }
+}
+
+/**
+ * The reader's frame, split from the WebView so it can be rendered without a live browser.
+ * Address bar, reload and the hand-over button are the whole of what he touches.
+ */
+@Composable
+internal fun PageReaderFrame(
+    typed: String,
+    onTypedChange: (String) -> Unit,
+    onClose: () -> Unit,
+    onGo: () -> Unit,
+    loading: Boolean,
+    reading: Boolean,
+    onHandOver: () -> Unit,
+    content: @Composable () -> Unit,
+) {
     Column(Modifier.fillMaxSize().background(Light.page).windowInsetsPadding(WindowInsets.safeDrawing)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButtonTint(AIcons.back, "Close the page", onClick = onClose)
@@ -67,7 +141,7 @@ internal fun PageReader(
                     if (typed.isEmpty()) Text("Type a web address", color = Light.textSecondary, fontSize = 14.sp)
                     BasicTextField(
                         value = typed,
-                        onValueChange = { typed = it },
+                        onValueChange = onTypedChange,
                         singleLine = true,
                         textStyle = TextStyle(color = Light.ink, fontSize = 14.sp),
                         cursorBrush = SolidColor(Light.accent),
@@ -76,68 +150,21 @@ internal fun PageReader(
                 }
             }
             Box(Modifier.padding(start = 6.dp)) {
-                IconButtonTint(AIcons.search, "Go to this address") {
-                    val target = normaliseAddress(typed)
-                    typed = target
-                    address = target
-                    webView?.loadUrl(target)
-                }
+                IconButtonTint(AIcons.search, "Go to this address", onClick = onGo)
             }
         }
         if (loading) {
-            Text("Opening…", color = Light.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, bottom = 6.dp))
+            Text("Opening\u2026", color = Light.textSecondary, fontSize = 13.sp, modifier = Modifier.padding(start = 16.dp, bottom = 6.dp))
         }
-        Box(Modifier.weight(1f)) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { context ->
-                    WebView(context).apply {
-                        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.loadWithOverviewMode = true
-                        settings.useWideViewPort = true
-                        settings.userAgentString = settings.userAgentString + " AsterionApp/1.0"
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
-                                loading = true
-                                url?.let { current = it; address = it; typed = it }
-                            }
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                loading = false
-                                url?.let { current = it; address = it; typed = it }
-                            }
-                        }
-                        loadUrl(address)
-                        webView = this
-                    }
-                },
-                update = { view -> webView = view },
-            )
-        }
+        Box(Modifier.weight(1f)) { content() }
         Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.weight(1f).height(48.dp).clip(CircleShape)
                     .background(if (reading) Light.accent.copy(alpha = 0.5f) else Light.accent)
-                    .pressable {
-                        if (reading) return@pressable
-                        reading = true
-                        val view = webView
-                        if (view == null) {
-                            reading = false
-                            return@pressable
-                        }
-                        view.evaluateJavascript(
-                            "(function(){var t=document.body?document.body.innerText:'';return t.slice(0,12000);})()",
-                        ) { raw ->
-                            reading = false
-                            val text = unquoteJs(raw)
-                            if (text.isBlank()) onHandOver(current, "") else onHandOver(current, text)
-                        }
-                    },
+                    .pressable { onHandOver() },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(if (reading) "Reading the page…" else "Use this page", color = Light.white, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(if (reading) "Reading the page\u2026" else "Use this page", color = Light.white, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             }
         }
         Spacer(Modifier.height(2.dp))
