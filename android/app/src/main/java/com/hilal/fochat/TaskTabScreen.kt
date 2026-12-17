@@ -426,7 +426,7 @@ private fun ConfirmSendPanel(message: String, onCancel: () -> Unit, onSend: () -
                 Modifier
                     .align(Alignment.CenterHorizontally)
                     .size(width = 38.dp, height = 4.dp)
-                    .background(androidx.compose.ui.graphics.Color(0xFFD8DAE0), RoundedCornerShape(50)),
+                    .background(Light.avatar, RoundedCornerShape(50)),
             )
             Spacer(Modifier.height(20.dp))
             Text(
