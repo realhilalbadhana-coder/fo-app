@@ -92,10 +92,26 @@ class ChatStreamHandle {
 data class SignupResult(val accountId: String, val recoveryCode: String)
 
 /** What the server says about this account: may it see the Task tab, does it have a password. */
-data class AccountInfo(val task: Boolean, val hasPassword: Boolean, val accountId: String = "", val taskOwner: Boolean = false, val notebooks: Boolean = false)
+data class AccountInfo(val task: Boolean, val hasPassword: Boolean, val accountId: String = "", val taskOwner: Boolean = false, val notebooks: Boolean = false, val scheduled: Boolean = false)
 
 data class NotebookSummary(val id: String, val name: String, val count: Int = 0)
 data class OpenNotebook(val notebook: NotebookSummary, val chats: List<ChatSummary>)
+
+data class ScheduledRun(
+    val id: String,
+    val title: String,
+    val prompt: String,
+    val runAt: String,
+    val state: String,
+    val error: String? = null,
+) {
+    /** The run's time in the phone's own zone, so the list never shows a server clock. */
+    fun localTime(): String = runCatching {
+        java.time.Instant.parse(runAt)
+            .atZone(java.time.ZoneId.systemDefault())
+            .format(java.time.format.DateTimeFormatter.ofPattern("EEE d MMM, h:mm a"))
+    }.getOrDefault(runAt)
+}
 
 /** Talks to the proxy. The Wajo key never reaches this app. */
 object Api {
@@ -517,6 +533,7 @@ object Api {
             task = json.optBoolean("task", false),
             taskOwner = json.optBoolean("taskOwner", false),
             notebooks = json.optBoolean("notebooks", false),
+            scheduled = json.optBoolean("scheduled", false),
             hasPassword = json.optBoolean("hasPassword", true),
         )
     }
@@ -540,6 +557,44 @@ object Api {
             if (error.code != 401 || !refresh(context)) throw error
             post(path, body, TokenStore.access(context), 18_000)
         }
+    }
+
+    private fun scheduledRow(obj: JSONObject) = ScheduledRun(
+        id = obj.getString("id"),
+        title = obj.optString("title", "Scheduled run"),
+        prompt = obj.optString("prompt", ""),
+        runAt = obj.optString("runAt", ""),
+        state = obj.optString("state", "scheduled"),
+        error = obj.optString("error").takeIf { it.isNotBlank() },
+    )
+
+    private fun scheduledRequest(context: Context, operation: String, body: JSONObject = JSONObject()): JSONObject {
+        val used = TokenStore.access(context) ?: throw HttpError(401, "{}")
+        val path = "/api/scheduled/$operation"
+        return try {
+            post(path, body, used, 18_000)
+        } catch (error: HttpError) {
+            if (error.code != 401 || !refresh(context)) throw error
+            post(path, body, TokenStore.access(context), 18_000)
+        }
+    }
+
+    fun scheduledList(context: Context): ApiResult<List<ScheduledRun>> = guard {
+        val rows = scheduledRequest(context, "list").getJSONArray("runs")
+        (0 until rows.length()).map { scheduledRow(rows.getJSONObject(it)) }
+    }
+
+    fun scheduledCreate(context: Context, title: String, prompt: String, at: java.time.Instant): ApiResult<ScheduledRun> = guard {
+        scheduledRow(
+            scheduledRequest(context, "create", JSONObject()
+                .put("title", title)
+                .put("prompt", prompt)
+                .put("runAt", at.toString())).getJSONObject("run"),
+        )
+    }
+
+    fun scheduledCancel(context: Context, id: String): ApiResult<ScheduledRun> = guard {
+        scheduledRow(scheduledRequest(context, "cancel", JSONObject().put("id", id)).getJSONObject("run"))
     }
 
     fun notebookList(context: Context): ApiResult<List<NotebookSummary>> = guard {
