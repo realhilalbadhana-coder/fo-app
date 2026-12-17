@@ -25,6 +25,7 @@ import hmac
 import json
 import os
 import secrets
+import threading
 import time
 
 import redis
@@ -47,6 +48,7 @@ class Store:
     def __init__(self):
         self._client = None
         self._local = {}
+        self._feature_lock = threading.RLock()
         if REDIS_URL:
             try:
                 self._client = redis.from_url(
@@ -421,6 +423,68 @@ class Store:
         blob = nonce + AESGCM(self._data_key(account_id)).encrypt(nonce, plaintext, account_id.encode())
         self._set(self._data_key_name(account_id), base64.b64encode(blob).decode())
 
+    # --------------------------------------------------------- private notebooks
+    def _notebook_key_name(self, account_id):
+        return "%s:notebooks:%s" % (PREFIX, account_id)
+
+    def _notebook_codec(self, account_id):
+        return AESGCM(self._data_key(account_id)), ("notebooks:" + account_id).encode()
+
+    @staticmethod
+    def _decode_notebooks(raw, codec, aad):
+        if raw is None:
+            return {}
+        blob = base64.b64decode(raw)
+        rows = json.loads(codec.decrypt(blob[:12], blob[12:], aad))
+        if not isinstance(rows, dict):
+            raise ValueError("Bad notebook store shape.")
+        return rows
+
+    @staticmethod
+    def _encode_notebooks(rows, codec, aad):
+        nonce = os.urandom(12)
+        body = json.dumps(rows, separators=(",", ":"), ensure_ascii=False).encode()
+        return base64.b64encode(nonce + codec.encrypt(nonce, body, aad)).decode()
+
+    def read_notebooks(self, account_id):
+        codec, aad = self._notebook_codec(account_id)
+        return self._decode_notebooks(self._get(self._notebook_key_name(account_id)), codec, aad)
+
+    def update_notebooks(self, account_id, edit):
+        """Serialize concurrent edits without rewriting the account's Chat or Task record."""
+        key = self._notebook_key_name(account_id)
+        account_key = self._acct_key(account_id)
+        codec, aad = self._notebook_codec(account_id)
+        if self._client is not None:
+            for _ in range(8):
+                with self._client.pipeline() as tx:
+                    try:
+                        tx.watch(account_key, key)
+                        if not tx.exists(account_key):
+                            raise KeyError("Account is no longer active.")
+                        rows = self._decode_notebooks(tx.get(key), codec, aad)
+                        result = edit(rows)
+                        tx.multi()
+                        if rows:
+                            tx.set(key, self._encode_notebooks(rows, codec, aad), ex=TTL_SECONDS * 12)
+                        else:
+                            tx.delete(key)
+                        tx.execute()
+                        return result
+                    except redis.exceptions.WatchError:
+                        continue
+            raise RuntimeError("Concurrent notebook edits. Retry.")
+        with self._feature_lock:
+            if not self._get(account_key):
+                raise KeyError("Account is no longer active.")
+            rows = self._decode_notebooks(self._get(key), codec, aad)
+            result = edit(rows)
+            if rows:
+                self._set(key, self._encode_notebooks(rows, codec, aad), ttl=TTL_SECONDS * 12)
+            else:
+                self._delete(key)
+            return result
+
     # ------------------------------------------------------------- guard index
     def _guard_key(self):
         return "%s:guard" % PREFIX
@@ -460,7 +524,9 @@ class Store:
                 pass
         else:
             self._local.pop(own_guard, None)
-        self._delete(self._acct_key(account_id))
+        with self._feature_lock:
+            self._delete(self._acct_key(account_id))
+            self._delete(self._notebook_key_name(account_id))
         self._delete(self._data_key_name(account_id))
         self._delete(self._refresh_key(account_id))
         if phone:
