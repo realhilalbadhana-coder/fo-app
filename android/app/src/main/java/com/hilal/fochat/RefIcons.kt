@@ -69,11 +69,11 @@ fun RefIcon(
 
 /** The pencil inside its dashed ring, the way the reference draws it. */
 @Composable
-fun RefComposeMark(onClick: () -> Unit, size: Dp = 24.dp, tint: Color = Light.refInk) {
+fun RefComposeMark(onClick: (() -> Unit)?, size: Dp = 24.dp, tint: Color = Light.refInk) {
     Box(
         modifier = Modifier
             .size(size + 12.dp)
-            .pressable(onClick = onClick),
+            .then(if (onClick == null) Modifier else Modifier.pressable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
         Canvas(Modifier.size(size)) {
