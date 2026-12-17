@@ -265,6 +265,19 @@ fun DrawerWithChats() {
                 ChatSummary("conv_3", "Keep my CV to one page", "", 2, isTask = false),
             ),
             chatsNote = null,
+            imagesEnabled = true,
+            scheduledEnabled = true,
+            studentsEnabled = true,
+            onImages = {},
+            onScheduled = {},
+            onStudents = {},
+            notebooks = listOf(
+                NotebookSummary("book1", "Systems of Life: The Biological", 2),
+                NotebookSummary("book2", "The Adventure", 1),
+                NotebookSummary("book3", "Silk Road", 1),
+            ),
+            onNewNotebook = {},
+            onAllNotebooks = {},
         )
     }
 }
