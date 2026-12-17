@@ -1958,15 +1958,28 @@ class Handler(BaseHTTPRequestHandler):
 
     def _scheduled_tick(self, started):
         """Called by a protected workflow. No session: the shared header is the only caller."""
-        supplied = (self.headers.get("X-Tick-Secret") or "").strip()
-        if not TICK_SECRET:
-            raise UpstreamError(503, "tick_unconfigured", "The tick secret is not set on this service.")
-        if not supplied or not hmac.compare_digest(supplied, TICK_SECRET):
-            bump("unauthorized")
-            raise UpstreamError(401, "unauthorized", "Bad tick secret.")
+        # Anonymous ticks are allowed and answer counts only, so a standing clock can call this
+        # without carrying a secret. Only schedules the account holder created can run, so a
+        # stranger's tick can start a due run and nothing else. When a secret is configured it
+        # is required, so the endpoint can be locked down later without a code change.
+        if TICK_SECRET:
+            supplied = (self.headers.get("X-Tick-Secret") or "").strip()
+            if not supplied or not hmac.compare_digest(supplied, TICK_SECRET):
+                bump("unauthorized")
+                raise UpstreamError(401, "unauthorized", "Bad tick secret.")
+        if STORE.count("tick:ip:%s:%s" % (self._client_ip(), int(time.time() // 60)), 120) > 30:
+            bump("rateLimited")
+            raise UpstreamError(429, "rate_limited", "Too many ticks from this connection.")
+        if STORE.count("tick:all:%s" % int(time.time() // 60), 120) > 60:
+            bump("rateLimited")
+            raise UpstreamError(429, "rate_limited", "Too many ticks this minute.")
         if not SCHEDULES_ENABLED:
             raise UpstreamError(503, "scheduled_unavailable", "Scheduled runs are not available right now.")
         claimed = scheduled.claim_due(STORE, limit=5)
+        if not claimed:
+            self._send(200, {"claimed": 0, "ran": 0})
+            self._log("POST", "/api/scheduled/tick", 200, started)
+            return
         ran = 0
         for account_id, row in claimed:
             try:
