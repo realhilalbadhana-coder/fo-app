@@ -363,7 +363,8 @@ def _execute_scheduled(account_id, row):
     data = STORE.data(account_id)
     message = str(row.get("prompt") or "").strip()
     context_text = " ".join([message, profile_line(data), " ".join(data.get("facts") or [])])
-    answer = providers.chat(model_messages(message, data), "auto", max_tokens=MAX_ANSWER_TOKENS, timeout=45)
+    result = providers.chat(model_messages(message, data), "auto", max_tokens=MAX_ANSWER_TOKENS, timeout=45)
+    answer = result[0] if isinstance(result, tuple) else result
     answer = (answer or "").strip()
     if not answer:
         raise RuntimeError("The model returned nothing.")
