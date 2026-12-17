@@ -176,7 +176,7 @@ fun TaskTabScreen(
                         if (owner) {
                             "Tell Fo what to do. Fo works on the Wajo account connected to this app, so it can send email, change your calendar, place calls and make purchases."
                         } else {
-                            "Tell it what to do. It plans, drafts and remembers what you tell the app. It cannot send email or touch your calendar."
+                            "Tell it what to do. It plans, drafts, and can open pages you name so it answers from what they actually say. It cannot send email or touch your calendar."
                         },
                         color = Light.inkSoft,
                         fontSize = 15.sp,
