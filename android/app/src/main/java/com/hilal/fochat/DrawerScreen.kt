@@ -54,6 +54,8 @@ fun DrawerPanel(
     onAllChats: () -> Unit = {},
     chats: List<ChatSummary> = emptyList(),
     notebooks: List<NotebookSummary> = emptyList(),
+    scheduledEnabled: Boolean = false,
+    onScheduled: (() -> Unit)? = null,
     onNewNotebook: (() -> Unit)? = null,
     onAllNotebooks: (() -> Unit)? = null,
     onOpenNotebook: (NotebookSummary) -> Unit = {},
@@ -77,6 +79,7 @@ fun DrawerPanel(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
             DrawerRow(AIcons.library, "Library", onClick = onLibrary)
             DrawerRow(AIcons.more, "Choose model", onClick = onChooseModel)
+            if (scheduledEnabled && onScheduled != null) DrawerRow(AIcons.clock, "Scheduled", onClick = onScheduled)
             Spacer(Modifier.height(29.dp))
             if (onNewNotebook != null && onAllNotebooks != null) {
                 Text("Notebooks", color = Light.textSecondary, fontSize = 14.sp)
