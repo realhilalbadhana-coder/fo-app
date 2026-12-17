@@ -55,17 +55,14 @@ fun SparkleFour(size: Dp = 37.dp) {
         }
         drawPath(
             path,
-            // Sampled from the reference: red at the top point, blue through the right and
-            // the centre, green at the bottom point, yellow at the left point.
+            // Keep the reference's four-point silhouette, with gold instead of rainbow ink.
             brush = Brush.sweepGradient(
-                // A sweep starts at 3 o'clock and runs clockwise, so the order is
-                // blue (right), green (bottom), yellow (left), red (top), back to blue.
                 colors = listOf(
-                    Color(0xFF418CEF),
-                    Color(0xFF16BD6F),
-                    Color(0xFFF8C325),
-                    Color(0xFFE84D4B),
-                    Color(0xFF418CEF),
+                    Light.sparkleGold,
+                    Light.sparkleAmber,
+                    Light.sparkleGold,
+                    Light.sparkleLight,
+                    Light.sparkleGold,
                 ),
                 center = Offset(cx, cy),
             ),
@@ -74,8 +71,7 @@ fun SparkleFour(size: Dp = 37.dp) {
 }
 
 /**
- * The composer from the reference: one white pill, plus on the left, the placeholder in
- * grey, a mic, and the pale-blue circle with the waveform.
+ * The reference composer silhouette with an ivory pill and pale champagne waveform button.
  *
  * Every control here does something: plus attaches a picture, the mic dictates into the
  * field, the waveform dictates and sends what it heard. When there is text to send the
@@ -132,6 +128,7 @@ fun RefComposer(
                 onValueChange = onValueChange,
                 textStyle = TextStyle(color = Light.refInk, fontSize = 17.sp),
                 maxLines = 4,
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(Light.accent),
                 modifier = Modifier
                     .fillMaxWidth()
                     .onFocusChanged { onFocusChanged(it.isFocused) },
@@ -176,16 +173,14 @@ fun RefComposer(
  * The composer glow. Even on all sides, slightly wider sideways than up and down, peak alpha
  * kept low so the bar reads as lighting the surface rather than dropping a shadow on it.
  */
-private fun DrawScope.drawComposerGlow() {
-    // The halo has to be darker than the gradient it sits on, or it disappears into it:
-    // 0x16243A at a low alpha on the blue bottom read as nothing at 1:1. Peak here is 0.16,
-    // falling off quadratically to nothing at 18dp sideways and 12dp up and down, so the
-    // sides carry more of it than the top and bottom and there is no offset underneath.
-    val steps = 12
-    val tint = Color(0xFF16243A)
-    val peak = 0.16f
-    val reachX = 18f
-    val reachY = 12f
+internal fun DrawScope.drawComposerGlow() {
+    // Layered opacity rolls off before the outer bounds. No offset, so the warmer rim
+    // reads as light around the pill, not a heavy drop shadow under it.
+    val steps = 24
+    val tint = Light.composerGlow
+    val peak = 0.32f
+    val reachX = 15.dp.toPx()
+    val reachY = 11.dp.toPx()
     var prev = peak
     for (i in 1..steps) {
         val f = i.toFloat() / steps
