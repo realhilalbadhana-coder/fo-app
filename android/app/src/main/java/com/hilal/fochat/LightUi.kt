@@ -572,7 +572,7 @@ fun ThreadTopBar(
                     contentAlignment = Alignment.Center,
                 ) {
                     androidx.compose.material3.Icon(
-                        imageVector = RefDots,
+                        painter = androidx.compose.ui.res.painterResource(RefDots),
                         contentDescription = "More options",
                         tint = Light.text,
                         modifier = Modifier.size(22.dp),
