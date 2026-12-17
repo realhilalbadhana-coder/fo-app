@@ -386,6 +386,10 @@ fun HomeScreen(
         if (settings) {
             SettingsScreen(
                 hasPassword = hasPassword,
+                onOpenProfile = { settings = false; profile = true },
+                onOpenImages = { settings = false; imagesPage = true },
+                onOpenNotebooks = { settings = false; notebookPage = NotebookStart() },
+                onOpenModel = { settings = false; picker = true },
                 onBack = { settings = false },
                 onSignedOut = {
                     settings = false
