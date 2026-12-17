@@ -12,8 +12,8 @@ android {
         applicationId = "com.hilal.fochat"
         minSdk = 24
         targetSdk = 34
-        versionCode = 124
-        versionName = "0.0.0.25"
+        versionCode = 125
+        versionName = "0.0.0.26"
         buildConfigField("String", "API_BASE_URL", "\"https://fo-chat-proxy.onrender.com\"")
     }
 
