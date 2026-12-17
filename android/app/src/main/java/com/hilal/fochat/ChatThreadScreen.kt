@@ -1,6 +1,8 @@
 package com.hilal.fochat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -132,21 +135,21 @@ fun ChatThreadScreen(
         androidx.compose.foundation.layout.PaddingValues(0.dp),
     // Previews only: open the thread menu so a render can show it.
     startMenuOpen: Boolean = false,
+    showInitialTurnsImmediately: Boolean = false,
     startVoice: Boolean = false,
     onVoiceHandled: () -> Unit = {},
     onAttach: (() -> Unit)? = null,
     pendingImage: androidx.compose.ui.graphics.ImageBitmap? = null,
     onClearImage: () -> Unit = {},
     onCopy: (String) -> Unit = {},
-    onRetry: () -> Unit = {},
+    onRetry: (() -> Unit)? = null,
     onNewChat: () -> Unit = {},
     onShare: (String) -> Unit = {},
     pinned: Boolean = false,
     onPin: (Boolean) -> Unit = {},
-    onSpeak: (String) -> Unit = {},
+    onSpeak: ((String) -> Unit)? = null,
     onFeedback: (String, Boolean) -> Unit = { _, _ -> },
 ) {
-    var votes by remember(initialVotes) { mutableStateOf(initialVotes) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     var picker by remember { mutableStateOf(false) }
@@ -184,7 +187,7 @@ fun ChatThreadScreen(
     }
     // History is already there when a conversation opens, so only messages that arrive after
     // the screen is up animate in.
-    var settled by remember { mutableStateOf(false) }
+    var settled by remember { mutableStateOf(showInitialTurnsImmediately) }
     LaunchedEffect(Unit) { settled = true }
 
     Box(
@@ -234,15 +237,12 @@ fun ChatThreadScreen(
                             ThreadTurn(
                                 message,
                                 isLast = index == messages.lastIndex && !thinking,
-                                vote = votes[message.turnIndex],
+                                vote = initialVotes[message.turnIndex],
                                 onCopy = onCopy,
-                                onRetry = onRetry,
+                                onRetry = onRetry.takeIf { index == messages.lastIndex && !thinking },
                                 onShare = onShare,
                                 onSpeak = onSpeak,
-                                onVote = { good ->
-                                    if (message.turnIndex >= 0) votes = votes + (message.turnIndex to good)
-                                    onFeedback(message.id, good)
-                                },
+                                onVote = { good -> onFeedback(message.id, good) },
                                 onNewChat = onNewChat,
                             )
                             }
@@ -377,13 +377,14 @@ fun ChatThreadScreen(
                 Column(
                     Modifier
                         .align(Alignment.TopEnd)
-                        .padding(top = 78.dp, end = 14.dp)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(top = 66.dp + simulatedInsets.calculateTopPadding(), end = 14.dp)
                         .width(238.dp)
                         .shadow(
                             24.dp,
                             RoundedCornerShape(26.dp),
-                            ambientColor = Color(0x1A16243A),
-                            spotColor = Color(0x2416243A),
+                            ambientColor = Light.raisedShadow,
+                            spotColor = Light.menuShadow,
                         )
                         .background(Light.white, RoundedCornerShape(26.dp))
                         .padding(vertical = 10.dp),
@@ -450,9 +451,9 @@ internal fun ThreadTurn(
     showActions: Boolean = true,
     vote: Boolean? = null,
     onCopy: (String) -> Unit = {},
-    onRetry: () -> Unit = {},
+    onRetry: (() -> Unit)? = null,
     onShare: (String) -> Unit = {},
-    onSpeak: (String) -> Unit = {},
+    onSpeak: ((String) -> Unit)? = null,
     onVote: (Boolean) -> Unit = {},
     onNewChat: () -> Unit = {},
 ) {
@@ -498,23 +499,26 @@ internal fun ThreadTurn(
         if (!showActions) return@Column
         Spacer(Modifier.height(10.dp))
         Row(
+            modifier = Modifier.horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            IconButtonTint(
-                AIcons.thumbUp, "Good answer",
-                if (vote == true) Light.ink else Light.textSecondary, 19,
-                onClick = { onVote(true) },
-            )
-            IconButtonTint(
-                AIcons.thumbDown, "Bad answer",
-                if (vote == false) Light.ink else Light.textSecondary, 19,
-                onClick = { onVote(false) },
-            )
-            IconButtonTint(AIcons.retry, "Try again", Light.textSecondary, 19, onClick = onRetry)
+            if (message.turnIndex >= 0) {
+                IconButtonTint(
+                    AIcons.thumbUp, "Good answer",
+                    if (vote == true) Light.ink else Light.textSecondary, 19,
+                    onClick = { onVote(true) },
+                )
+                IconButtonTint(
+                    AIcons.thumbDown, "Bad answer",
+                    if (vote == false) Light.ink else Light.textSecondary, 19,
+                    onClick = { onVote(false) },
+                )
+            }
+            if (onRetry != null) IconButtonTint(AIcons.retry, "Ask again", Light.textSecondary, 19, onClick = onRetry)
             IconButtonTint(AIcons.share, "Share", Light.textSecondary, 19, onClick = { onShare(message.text) })
             IconButtonTint(AIcons.copy, "Copy", Light.textSecondary, 19, onClick = { onCopy(message.text) })
-            IconButtonTint(AIcons.speaker, "Read aloud", Light.textSecondary, 19, onClick = { onSpeak(message.text) })
+            if (onSpeak != null) IconButtonTint(AIcons.speaker, "Read aloud", Light.textSecondary, 19, onClick = { onSpeak(message.text) })
             Box {
                 IconButtonTint(AIcons.more, "More", Light.textSecondary, 19, onClick = { menu = true })
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -613,19 +617,37 @@ fun ChatSession(
         context.startActivity(android.content.Intent.createChooser(send, "Share this answer"))
     }
 
-    val speech = remember { android.speech.tts.TextToSpeech(context) { } }
-    DisposableEffect(Unit) {
+    var speechReady by remember { mutableStateOf(false) }
+    val speech = remember(context) {
+        android.speech.tts.TextToSpeech(context) { status ->
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                speechReady = status == android.speech.tts.TextToSpeech.SUCCESS
+            }
+        }
+    }
+    DisposableEffect(speech) {
         onDispose { runCatching { speech.stop(); speech.shutdown() } }
     }
+    fun notifyUser(text: String) {
+        android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).show()
+    }
     fun speak(text: String) {
-        runCatching {
-            speech.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "asterion-answer")
+        val limit = android.speech.tts.TextToSpeech.getMaxSpeechInputLength()
+        for ((index, chunk) in text.chunked(limit).withIndex()) {
+            val queue = if (index == 0) android.speech.tts.TextToSpeech.QUEUE_FLUSH else android.speech.tts.TextToSpeech.QUEUE_ADD
+            val result = runCatching { speech.speak(chunk, queue, null, "asterion-answer-$index") }.getOrNull()
+            if (result != android.speech.tts.TextToSpeech.SUCCESS) {
+                notifyUser("Your phone could not read this answer aloud.")
+                return
+            }
         }
     }
 
     fun newChat() {
         if (thinking) return
         messages = emptyList()
+        loadedVotes = emptyMap()
+        pinned = false
         conversationId = null
         draft = ""
         pendingImage = null
@@ -712,12 +734,12 @@ fun ChatSession(
         when (val result = withContext(Dispatchers.IO) { Api.historyOpen(context, id) }) {
             is ApiResult.Ok -> {
                 messages = result.value.turns.map { turn ->
-                    ThreadMessage(fromUser = turn.role == "user", text = turn.text)
+                    ThreadMessage(fromUser = turn.role == "user", text = turn.text, turnIndex = turn.index)
                 }
-                loadedVotes = result.value.turns.mapIndexedNotNull { index, turn ->
+                loadedVotes = result.value.turns.mapNotNull { turn ->
                     when (turn.vote) {
-                        "up" -> index to true
-                        "down" -> index to false
+                        "up" -> turn.index to true
+                        "down" -> turn.index to false
                         else -> null
                     }
                 }.toMap()
@@ -778,15 +800,10 @@ fun ChatSession(
         pendingImage = pendingImage,
         onClearImage = { pendingImage = null; pendingPayload = null },
         onCopy = { copyText(it) },
-        onRetry = {
-            val lastQuestion = messages.lastOrNull { it.fromUser }
-            if (!thinking && lastQuestion != null) {
-                messages = messages.dropLastWhile { !it.fromUser }
-                draft = lastQuestion.text
-                pendingImage = lastQuestion.image
-                pendingPayload = null
-                send()
-            }
+        onRetry = messages.lastOrNull { it.fromUser }?.takeIf {
+            !thinking && pendingImage == null && it.image == null && it.text.isNotBlank() && it.text != "What is in this picture?"
+        }?.let { question ->
+            { draft = question.text; send() }
         },
         onNewChat = { newChat() },
         onShare = { shareText(it) },
@@ -798,14 +815,19 @@ fun ChatSession(
                 scope.launch { withContext(Dispatchers.IO) { Api.pinConversation(context, id, want) } }
             }
         },
-        onSpeak = { speak(it) },
+        onSpeak = if (speechReady) ({ speak(it) }) else null,
         onFeedback = { messageId, good ->
             val target = messages.firstOrNull { it.id == messageId }
             val id = conversationId
             if (target != null && target.turnIndex >= 0 && id != null) {
                 scope.launch {
-                    withContext(Dispatchers.IO) {
+                    when (val receipt = withContext(Dispatchers.IO) {
                         Api.vote(context, id, target.turnIndex, if (good) "up" else "down")
+                    }) {
+                        is ApiResult.Ok -> if (conversationId == id && receipt.value in setOf("up", "down")) {
+                            loadedVotes = loadedVotes + (target.turnIndex to (receipt.value == "up"))
+                        }
+                        is ApiResult.Failure -> notifyUser("Your feedback was not saved. Try again.")
                     }
                 }
             }
