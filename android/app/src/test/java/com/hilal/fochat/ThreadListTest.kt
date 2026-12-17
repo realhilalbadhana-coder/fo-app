@@ -71,4 +71,11 @@ class ThreadListTest {
         assertEquals("Checking\u2026", ThreadList.activityLine(" Checking "))
         assertEquals("Working\u2026", ThreadList.activityLine(""))
     }
+    @Test
+    fun drawerSearchMatchesEveryWordInOwnHistoryTitles() {
+        val rows = listOf(chat("a", "Weekend packing list", ""), task("b", "Pack for the weekend", ""))
+        assertEquals(listOf("a"), ThreadList.filterTitles(rows, "  WEEKEND   list ").map { it.id })
+        assertEquals(emptyList<ChatSummary>(), ThreadList.filterTitles(rows, "missing"))
+        assertEquals(rows, ThreadList.filterTitles(rows, " "))
+    }
 }
