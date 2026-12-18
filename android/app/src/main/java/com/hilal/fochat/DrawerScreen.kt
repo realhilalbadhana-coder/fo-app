@@ -82,32 +82,32 @@ fun DrawerPanel(
             DrawerHeaderIcon(AIcons.close, "Close drawer", onClose)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp)) {
-            DrawerRow(AIcons.library, "Library", onClick = onLibrary)
-            if (imagesEnabled && onImages != null) DrawerRow(AIcons.images, "Images", onClick = onImages)
+            DrawerRow(AIcons.hLibrary, "Library", onClick = onLibrary)
+            if (imagesEnabled && onImages != null) DrawerRow(AIcons.hImages, "Images", onClick = onImages)
             if (scheduledEnabled && onScheduled != null) DrawerRow(AIcons.clock, "Scheduled", onClick = onScheduled)
-            if (studentsEnabled && onStudents != null) DrawerRow(AIcons.cap, "Students", onClick = onStudents)
-            DrawerRow(AIcons.swap, "Choose model", onClick = onChooseModel)
+            if (studentsEnabled && onStudents != null) DrawerRow(AIcons.hStudents, "Students", onClick = onStudents)
+            DrawerRow(AIcons.hModel, "Choose model", onClick = onChooseModel)
             Spacer(Modifier.height(29.dp))
             if (onNewNotebook != null && onAllNotebooks != null) {
                 Text("Notebooks", color = Light.textSecondary, fontSize = 14.sp)
                 Spacer(Modifier.height(13.dp))
-                DrawerRow(AIcons.newNotebook, "New notebook", onClick = onNewNotebook)
+                DrawerRow(AIcons.hNewNotebook, "New notebook", onClick = onNewNotebook)
                 notebooks.take(4).forEach { notebook ->
-                    DrawerRow(AIcons.notebook, notebook.name) { onOpenNotebook(notebook) }
+                    DrawerRow(AIcons.hNotebook, notebook.name) { onOpenNotebook(notebook) }
                 }
-                DrawerRow(AIcons.list, "All notebooks", muted = true, onClick = onAllNotebooks)
+                DrawerRow(AIcons.hMore, "All notebooks", muted = true, onClick = onAllNotebooks)
                 Spacer(Modifier.height(26.dp))
             }
             Text("Chats", color = Light.textSecondary, fontSize = 14.sp)
             Spacer(Modifier.height(13.dp))
-            DrawerRow(AIcons.newChat, "New chat", onClick = onNewChat)
+            DrawerRow(AIcons.hNewChat, "New chat", onClick = onNewChat)
             chats.take(4).forEach { chat ->
                 DrawerRow(AIcons.chat, chat.title, pinned = chat.pinned) { onOpenConversation(chat) }
             }
             if (chats.isEmpty() && chatsNote != null) {
                 Text(chatsNote, color = Light.textSecondary, fontSize = 14.sp, modifier = Modifier.padding(vertical = 9.dp))
             }
-            DrawerRow(AIcons.list, "All chats", muted = true, onClick = onAllChats)
+            DrawerRow(AIcons.hMore, "All chats", muted = true, onClick = onAllChats)
             Spacer(Modifier.height(8.dp))
         }
         Row(
