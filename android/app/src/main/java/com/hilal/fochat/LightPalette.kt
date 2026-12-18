@@ -73,6 +73,13 @@ object Light {
             "system" -> if (systemDark) dimTheme else warmTheme
             else -> warmTheme
         }
+        // Nothing changed means nothing to redraw: bumping the version would rebuild the whole
+        // screen tree and throw away where the person was standing.
+        if (page == chosen.getValue("page") &&
+            ink == chosen.getValue("ink") &&
+            accent == chosen.getValue("accent") &&
+            card == chosen.getValue("card")
+        ) return
         page = chosen.getValue("page"); gradTop = chosen.getValue("gradTop"); gradBottom = chosen.getValue("gradBottom")
         chatGradTop = chosen.getValue("chatGradTop"); chatGradBottom = chosen.getValue("chatGradBottom")
         ink = chosen.getValue("ink"); text = chosen.getValue("text"); textSecondary = chosen.getValue("textSecondary")
