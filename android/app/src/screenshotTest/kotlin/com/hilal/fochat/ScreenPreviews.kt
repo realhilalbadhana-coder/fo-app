@@ -837,3 +837,29 @@ fun IconSheetPreview() {
         }
     }
 }
+
+@Preview(name = "his-icons", widthDp = 400, heightDp = 900, showBackground = true)
+@Composable
+fun HisIconsPreview() {
+    val rows = listOf(
+        "manage" to AIcons.hManageAccount, "usage" to AIcons.hUsageLimits, "notif" to AIcons.hNotifications,
+        "memory" to AIcons.hMemory, "avatar" to AIcons.hAvatar, "task" to AIcons.hTaskSettings,
+        "gem" to AIcons.hGems, "theme" to AIcons.hTheme, "voice" to AIcons.hVoice,
+        "media" to AIcons.hMedia, "device" to AIcons.hDeviceControls, "history" to AIcons.hHistory,
+        "import" to AIcons.hImportMemory, "links" to AIcons.hPublicLinks, "privacy" to AIcons.hPrivacy,
+        "contact" to AIcons.hContactInfo, "about" to AIcons.hAbout, "updates" to AIcons.hUpdates,
+        "report" to AIcons.hReportProblem, "help" to AIcons.hHelp, "browser" to AIcons.hBrowser,
+    )
+    Column(Modifier.fillMaxSize().background(Light.page).padding(10.dp)) {
+        rows.chunked(5).forEach { row ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                row.forEach { (label, icon) ->
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        AIcon(icon, contentDescription = label, tint = Light.ink, size = 26.dp)
+                        Text(label, color = Light.textSecondary, fontSize = 9.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
