@@ -29,7 +29,8 @@ object AIcons {
     @DrawableRes val hMedia = R.drawable.h_ic_media
     @DrawableRes val hDeviceControls = R.drawable.h_ic_device_controls
     @DrawableRes val hHistory = R.drawable.h_ic_gemini_history
-    @DrawableRes val hImportMemory = R.drawable.h_ic_import_memory
+    // His README reuses the share drawing for import memory.
+    @DrawableRes val hImportMemory = R.drawable.h_ic_share
     @DrawableRes val hPublicLinks = R.drawable.h_ic_public_links
     @DrawableRes val hYourPublicLinks = R.drawable.h_ic_your_public_links
     @DrawableRes val hPrivacy = R.drawable.h_ic_privacy_help_hub
@@ -57,10 +58,14 @@ object AIcons {
     @DrawableRes val hBranch = R.drawable.h_ic_branch
     @DrawableRes val hNewNotebook = R.drawable.h_ic_add_to_notebook
     @DrawableRes val hNotebook = R.drawable.h_ic_notebook
-    @DrawableRes val hMore = R.drawable.h_ic_more
+    @DrawableRes val hMore = R.drawable.h_ic_more_horiz
+    @DrawableRes val hShare = R.drawable.h_ic_share
+    @DrawableRes val hPin = R.drawable.h_ic_pin
+    @DrawableRes val hRename = R.drawable.h_ic_rename
+    @DrawableRes val hChatBranch = R.drawable.h_ic_branch_chat
     @DrawableRes val hCopy = R.drawable.h_ic_copy
-    @DrawableRes val hLike = R.drawable.h_ic_like
-    @DrawableRes val hDislike = R.drawable.h_ic_dislike
+    @DrawableRes val hLike = R.drawable.h_ic_thumb_up
+    @DrawableRes val hDislike = R.drawable.h_ic_thumb_down
     @DrawableRes val hDelete = R.drawable.h_ic_delete
     @DrawableRes val hVolume = R.drawable.h_ic_volume
     @DrawableRes val hExport = R.drawable.h_ic_export
@@ -81,7 +86,7 @@ object AIcons {
     @DrawableRes val notebook = R.drawable.ic_a_notebook
     @DrawableRes val speaker = R.drawable.ic_a_speaker
     @DrawableRes val menu = R.drawable.ic_a_menu
-    @DrawableRes val pencil = R.drawable.ic_a_pencil
+    @DrawableRes val pencil = R.drawable.h_ic_rename
     @DrawableRes val plus = R.drawable.ic_a_plus
     @DrawableRes val mic = R.drawable.ic_a_mic
     @DrawableRes val waveform = R.drawable.ic_a_waveform
@@ -90,11 +95,11 @@ object AIcons {
     @DrawableRes val chat = R.drawable.ic_a_chat
     @DrawableRes val swap = R.drawable.ic_a_swap
     @DrawableRes val gear = R.drawable.ic_a_gear
-    @DrawableRes val share = R.drawable.ic_a_share
+    @DrawableRes val share = R.drawable.h_ic_share
     @DrawableRes val chevronDown = R.drawable.ic_a_chevron_down
     @DrawableRes val close = R.drawable.ic_a_close
     @DrawableRes val search = R.drawable.ic_a_search
-    @DrawableRes val pin = R.drawable.ic_a_pin
+    @DrawableRes val pin = R.drawable.h_ic_pin
     @DrawableRes val pencilDotted = R.drawable.ic_a_pencil_dotted
     @DrawableRes val back = R.drawable.ic_a_back
     @DrawableRes val arrowUp = R.drawable.ic_a_arrow_up
