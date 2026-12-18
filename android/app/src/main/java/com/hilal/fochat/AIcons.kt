@@ -16,6 +16,28 @@ import androidx.compose.ui.unit.dp
  * nothing looks borrowed from another app.
  */
 object AIcons {
+    // Hilal's own vector drawables, used exactly as he sent them.
+    @DrawableRes val hManageAccount = R.drawable.h_ic_manage_account
+    @DrawableRes val hUsageLimits = R.drawable.h_ic_usage_limits
+    @DrawableRes val hNotifications = R.drawable.h_ic_notifications
+    @DrawableRes val hMemory = R.drawable.h_ic_personal_intelligence
+    @DrawableRes val hAvatar = R.drawable.h_ic_avatar
+    @DrawableRes val hTaskSettings = R.drawable.h_ic_task_settings
+    @DrawableRes val hGems = R.drawable.h_ic_gem_manager
+    @DrawableRes val hTheme = R.drawable.h_ic_theme
+    @DrawableRes val hVoice = R.drawable.h_ic_voice
+    @DrawableRes val hMedia = R.drawable.h_ic_media
+    @DrawableRes val hDeviceControls = R.drawable.h_ic_device_controls
+    @DrawableRes val hHistory = R.drawable.h_ic_gemini_history
+    @DrawableRes val hImportMemory = R.drawable.h_ic_import_memory
+    @DrawableRes val hPublicLinks = R.drawable.h_ic_public_links
+    @DrawableRes val hPrivacy = R.drawable.h_ic_privacy_help_hub
+    @DrawableRes val hContactInfo = R.drawable.h_ic_contact_info
+    @DrawableRes val hAbout = R.drawable.h_ic_about
+    @DrawableRes val hUpdates = R.drawable.h_ic_updates
+    @DrawableRes val hReportProblem = R.drawable.h_ic_report_problem
+    @DrawableRes val hHelp = R.drawable.h_ic_help
+    @DrawableRes val hBrowser = R.drawable.h_ic_browser
     @DrawableRes val menu = R.drawable.ic_a_menu
     @DrawableRes val pencil = R.drawable.ic_a_pencil
     @DrawableRes val more = R.drawable.ic_a_more
@@ -47,22 +69,9 @@ object AIcons {
     @DrawableRes val arrowDown = R.drawable.ic_a_arrow_down
     @DrawableRes val bulb = R.drawable.ic_a_bulb
     @DrawableRes val notif = R.drawable.ic_a_notif
-    @DrawableRes val theme = R.drawable.ic_a_theme
-    @DrawableRes val avatar = R.drawable.ic_a_avatar
-    @DrawableRes val spark = R.drawable.ic_a_spark
-    @DrawableRes val upload = R.drawable.ic_a_upload
-    @DrawableRes val help = R.drawable.ic_a_help
-    @DrawableRes val history = R.drawable.ic_a_history
     @DrawableRes val newChat = R.drawable.ic_a_newchat
     @DrawableRes val images = R.drawable.ic_a_images
     @DrawableRes val newNotebook = R.drawable.ic_a_newnotebook
-    @DrawableRes val pace = R.drawable.ic_a_pace
-    @DrawableRes val code = R.drawable.ic_a_code
-    @DrawableRes val keyboard = R.drawable.ic_a_keyboard
-    @DrawableRes val link = R.drawable.ic_a_link
-    @DrawableRes val feedback = R.drawable.ic_a_feedback
-    @DrawableRes val location = R.drawable.ic_a_location
-    @DrawableRes val gem = R.drawable.ic_a_gem
 
     @DrawableRes val pin = R.drawable.ic_a_pin
     @DrawableRes val pencilDotted = R.drawable.ic_a_pencil_dotted
