@@ -8,6 +8,12 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -67,6 +74,7 @@ private val pendingHandoff = mutableStateOf<Pair<String, String>?>(null)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        installCrashLog(this)
         pendingHandoff.value = handoffFrom(intent)
         // Edge to edge, done by the activity library rather than by hand: it makes both bars
         // transparent, turns off the system's navigation-bar contrast scrim (the band that kept
@@ -153,6 +161,9 @@ private fun App() {
     var forgot by remember { mutableStateOf(false) }
     var githubError by remember { mutableStateOf<String?>(null) }
     var accessRefresh by remember { mutableIntStateOf(0) }
+    // A crash from the last run is shown instead of lost, so a failure on his phone can be read
+    // off the screen without a cable.
+    var crashText by remember { mutableStateOf(readCrashLog(context)) }
 
     fun goHome() {
         route = DaxRoute.HOME
@@ -224,6 +235,10 @@ private fun App() {
     val visibleRoute = route.visibleWith(taskEnabled)
     BackHandler(enabled = signedIn && visibleRoute != DaxRoute.HOME) { goHome() }
     when {
+        crashText != null -> CrashReportScreen(crashText.orEmpty()) {
+            clearCrashLog(context)
+            crashText = null
+        }
         signup != null -> RecoveryCodeScreen(
             result = signup,
             onSaved = {
@@ -367,6 +382,57 @@ private fun App() {
                     },
                 )
             }
+        }
+    }
+}
+
+
+/** Writes the next fatal exception to a file before the process dies. */
+private fun installCrashLog(context: android.content.Context) {
+    val previous = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+        runCatching {
+            java.io.File(context.filesDir, "last_crash.txt").writeText(error.stackTraceToString())
+        }
+        previous?.uncaughtException(thread, error)
+    }
+}
+
+private fun crashFile(context: android.content.Context) = java.io.File(context.filesDir, "last_crash.txt")
+
+private fun readCrashLog(context: android.content.Context): String? =
+    runCatching { crashFile(context).takeIf { it.exists() }?.readText()?.takeIf { it.isNotBlank() } }.getOrNull()
+
+private fun clearCrashLog(context: android.content.Context) {
+    runCatching { crashFile(context).delete() }
+}
+
+/** What stopped the last run, in full, so it can be read or photographed. */
+@Composable
+private fun CrashReportScreen(text: String, onClear: () -> Unit) {
+    androidx.compose.foundation.layout.Column(
+        Modifier.fillMaxSize().background(Light.page)
+            .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)
+            .padding(18.dp),
+    ) {
+        Text("The last run stopped", color = Light.ink, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(8.dp))
+        Text("This is what Android reported. Nothing was lost; the app is fine now.", color = Light.textSecondary, fontSize = 14.sp)
+        androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+        androidx.compose.foundation.layout.Box(
+            Modifier.weight(1f).fillMaxWidth()
+                .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+        ) {
+            Text(text, color = Light.ink, fontSize = 11.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+        }
+        androidx.compose.foundation.layout.Spacer(Modifier.height(12.dp))
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxWidth()
+                .height(50.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(25.dp))
+                .background(Light.accent).pressable(onClick = onClear),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("Clear and continue", color = Light.white, fontSize = 16.sp)
         }
     }
 }
