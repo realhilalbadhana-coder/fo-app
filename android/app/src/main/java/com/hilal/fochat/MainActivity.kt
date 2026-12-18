@@ -94,6 +94,7 @@ class MainActivity : ComponentActivity() {
             window.isStatusBarContrastEnforced = false
         }
         setContent {
+            val nav = androidx.compose.runtime.remember { NavState() }
             MaterialTheme(colorScheme = lightColorScheme(
                 primary = Light.accent,
                 onPrimary = Light.white,
@@ -114,7 +115,7 @@ class MainActivity : ComponentActivity() {
             )) {
                 // The palette lives in one object; keying on its version redraws everything when the theme changes.
                 androidx.compose.runtime.key(Light.version) {
-                    Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) { App() }
+                    Surface(modifier = Modifier.fillMaxSize(), color = androidx.compose.ui.graphics.Color.Transparent) { App(nav) }
                 }
             }
         }
@@ -136,8 +137,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Where the person is, kept outside the palette key so a theme change never moves them. */
+private class NavState {
+    var route by androidx.compose.runtime.mutableStateOf(DaxRoute.HOME)
+    var chatId by androidx.compose.runtime.mutableStateOf<String?>(null)
+    var taskId by androidx.compose.runtime.mutableStateOf<String?>(null)
+    var taskTitle by androidx.compose.runtime.mutableStateOf("")
+}
+
 @Composable
-private fun App() {
+private fun App(nav: NavState) {
     val context = LocalContext.current
     var signedIn by remember { mutableStateOf(TokenStore.signedIn(context)) }
     remember { ModelChoice.key = TokenStore.model(context); true }
@@ -147,10 +156,16 @@ private fun App() {
     var scheduledEnabled by remember { mutableStateOf(false) }
     var imagesEnabled by remember { mutableStateOf(false) }
     var studentsEnabled by remember { mutableStateOf(false) }
-    var route by remember { mutableStateOf(DaxRoute.HOME) }
-    var openChatId by remember { mutableStateOf<String?>(null) }
-    var openTaskId by remember { mutableStateOf<String?>(null) }
-    var openTaskTitle by remember { mutableStateOf("") }
+    var route by remember { mutableStateOf(nav.route) }
+    var openChatId by remember { mutableStateOf(nav.chatId) }
+    var openTaskId by remember { mutableStateOf(nav.taskId) }
+    var openTaskTitle by remember { mutableStateOf(nav.taskTitle) }
+    LaunchedEffect(route, openChatId, openTaskId, openTaskTitle) {
+        nav.route = route
+        nav.chatId = openChatId
+        nav.taskId = openTaskId
+        nav.taskTitle = openTaskTitle
+    }
     var pendingTask by remember { mutableStateOf<String?>(null) }
     var hasPassword by remember { mutableStateOf(true) }
     var voiceOnEntry by remember { mutableStateOf(false) }
