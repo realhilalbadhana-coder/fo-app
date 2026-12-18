@@ -129,7 +129,7 @@ fun SettingsScreen(
                 SettingsRow(AIcons.hMemory, "Asterion memory", value = data?.let { "${it.usage.facts} saved" }) { panel = SettingsPanel.MEMORY }
                 SettingsRow(AIcons.hAvatar, "Avatar") { onOpenProfile() }
                 SettingsRow(AIcons.hTaskSettings, "Task settings") { panel = SettingsPanel.TASK }
-                SettingsRow(AIcons.hGems, "Model choice", value = ModelChoice.label) { onOpenModel() }
+                SettingsRow(AIcons.hModel, "Model choice", value = ModelChoice.label) { onOpenModel() }
                 SettingsRow(
                     AIcons.hTheme, "Theme",
                     value = Light.themeNames.firstOrNull { it.first == currentTheme(data) }?.second,
@@ -146,7 +146,7 @@ fun SettingsScreen(
                         )
                     }
                 }
-                SettingsRow(AIcons.notebook, "Notebooks") { onOpenNotebooks() }
+                SettingsRow(AIcons.hNotebook, "Notebooks") { onOpenNotebooks() }
             }
             Spacer(Modifier.height(22.dp))
             SettingsCard {
