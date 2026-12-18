@@ -102,7 +102,7 @@ fun DrawerPanel(
             Spacer(Modifier.height(13.dp))
             DrawerRow(AIcons.hNewChat, "New chat", onClick = onNewChat)
             chats.take(4).forEach { chat ->
-                DrawerRow(AIcons.chat, chat.title, pinned = chat.pinned) { onOpenConversation(chat) }
+                DrawerRow(AIcons.hChatBranch, chat.title, pinned = chat.pinned) { onOpenConversation(chat) }
             }
             if (chats.isEmpty() && chatsNote != null) {
                 Text(chatsNote, color = Light.textSecondary, fontSize = 14.sp, modifier = Modifier.padding(vertical = 9.dp))
@@ -206,7 +206,7 @@ internal fun DrawerHistory(
             if (note != null) Text(note, color = Light.textSecondary, fontSize = 14.sp, modifier = Modifier.padding(vertical = 6.dp))
             LazyColumn {
                 items(visible, key = { (if (it.isTask) "task:" else "chat:") + it.id }) { chat ->
-                    DrawerRow(AIcons.chat, chat.title, pinned = chat.pinned) { onOpen(chat) }
+                    DrawerRow(AIcons.hChatBranch, chat.title, pinned = chat.pinned) { onOpen(chat) }
                 }
             }
         }
