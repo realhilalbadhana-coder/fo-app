@@ -47,7 +47,8 @@ object AIcons {
     @DrawableRes val hPhotos = R.drawable.h_ic_photos
     @DrawableRes val hCreateImage = R.drawable.h_ic_create_image
     @DrawableRes val hCreateVideo = R.drawable.h_ic_create_video
-    @DrawableRes val hCreateMusic = R.drawable.h_ic_create_music
+    // His README reuses the media drawing for create music.
+    @DrawableRes val hCreateMusic = R.drawable.h_ic_media
     @DrawableRes val hCamera = R.drawable.h_ic_camera
     @DrawableRes val hCanvas = R.drawable.h_ic_canvas
     @DrawableRes val hStudents = R.drawable.h_ic_guided_learning
@@ -66,7 +67,8 @@ object AIcons {
     @DrawableRes val hExportDocs = R.drawable.h_ic_export_to_docs
     @DrawableRes val hDrive = R.drawable.h_ic_drive
     @DrawableRes val hGmail = R.drawable.h_ic_gmail
-    @DrawableRes val hFeedback = R.drawable.h_ic_feedback
+    // His README reuses the report-problem drawing for feedback.
+    @DrawableRes val hFeedback = R.drawable.h_ic_report_problem
     @DrawableRes val hViewCode = R.drawable.h_ic_view_code
     @DrawableRes val hSkills = R.drawable.h_ic_skills_apps
 
