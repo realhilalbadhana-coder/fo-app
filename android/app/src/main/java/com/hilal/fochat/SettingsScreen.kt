@@ -118,25 +118,25 @@ fun SettingsScreen(
             Spacer(Modifier.height(14.dp))
             val data = overview
             SettingsCard {
-                SettingsRow(AIcons.linePerson, "Manage account") { panel = SettingsPanel.ACCOUNT }
-                SettingsRow(AIcons.pace, "Usage limits") { panel = SettingsPanel.USAGE }
+                SettingsRow(AIcons.hManageAccount, "Manage account") { panel = SettingsPanel.ACCOUNT }
+                SettingsRow(AIcons.hUsageLimits, "Usage limits") { panel = SettingsPanel.USAGE }
             }
             SettingsGroup("Preferences")
             SettingsCard {
-                SettingsToggleRow(AIcons.notif, "Notifications", data?.prefs?.get("notifications") ?: true) { on ->
+                SettingsToggleRow(AIcons.hNotifications, "Notifications", data?.prefs?.get("notifications") ?: true) { on ->
                     changePrefs("notifications" to on)
                 }
-                SettingsRow(AIcons.bookOpen, "Asterion memory", value = data?.let { "${it.usage.facts} saved" }) { panel = SettingsPanel.MEMORY }
-                SettingsRow(AIcons.avatar, "Avatar") { onOpenProfile() }
-                SettingsRow(AIcons.spark, "Task settings") { panel = SettingsPanel.TASK }
-                SettingsRow(AIcons.lineChart, "Model choice", value = ModelChoice.label) { onOpenModel() }
+                SettingsRow(AIcons.hMemory, "Asterion memory", value = data?.let { "${it.usage.facts} saved" }) { panel = SettingsPanel.MEMORY }
+                SettingsRow(AIcons.hAvatar, "Avatar") { onOpenProfile() }
+                SettingsRow(AIcons.hTaskSettings, "Task settings") { panel = SettingsPanel.TASK }
+                SettingsRow(AIcons.hGems, "Model choice", value = ModelChoice.label) { onOpenModel() }
                 SettingsRow(
-                    AIcons.theme, "Theme",
+                    AIcons.hTheme, "Theme",
                     value = Light.themeNames.firstOrNull { it.first == currentTheme(data) }?.second,
                 ) { panel = SettingsPanel.THEME }
-                SettingsRow(AIcons.speaker, "Voice") { panel = SettingsPanel.VOICE }
-                SettingsRow(AIcons.image, "Media") { onOpenImages() }
-                SettingsRow(AIcons.gear, "Device controls") {
+                SettingsRow(AIcons.hVoice, "Voice") { panel = SettingsPanel.VOICE }
+                SettingsRow(AIcons.hMedia, "Media") { onOpenImages() }
+                SettingsRow(AIcons.hDeviceControls, "Device controls") {
                     runCatching {
                         ctx.startActivity(
                             android.content.Intent(
@@ -150,22 +150,22 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(22.dp))
             SettingsCard {
-                SettingsRow(AIcons.globe, "Browser") { panel = SettingsPanel.BROWSER }
+                SettingsRow(AIcons.hBrowser, "Browser") { panel = SettingsPanel.BROWSER }
             }
             SettingsGroup("Data and privacy")
             SettingsCard {
-                SettingsRow(AIcons.upload, "Import memory") { panel = SettingsPanel.IMPORT }
-                SettingsRow(AIcons.linePerson, "Contact info from your devices") { panel = SettingsPanel.CONTACT }
-                SettingsRow(AIcons.history, "Chat history", value = data?.let { "${it.usage.chats}" }) { panel = SettingsPanel.HISTORY }
-                SettingsRow(AIcons.link, "Your data export") { panel = SettingsPanel.EXPORT }
-                SettingsRow(AIcons.feedback, "Privacy Help Hub") { panel = SettingsPanel.PRIVACY }
+                SettingsRow(AIcons.hImportMemory, "Import memory") { panel = SettingsPanel.IMPORT }
+                SettingsRow(AIcons.hContactInfo, "Contact info from your devices") { panel = SettingsPanel.CONTACT }
+                SettingsRow(AIcons.hHistory, "Chat history", value = data?.let { "${it.usage.chats}" }) { panel = SettingsPanel.HISTORY }
+                SettingsRow(AIcons.hPublicLinks, "Your data export") { panel = SettingsPanel.EXPORT }
+                SettingsRow(AIcons.hPrivacy, "Privacy Help Hub") { panel = SettingsPanel.PRIVACY }
             }
             SettingsGroup("Get support")
             SettingsCard {
-                SettingsRow(AIcons.help, "Help") { panel = SettingsPanel.HELP }
-                SettingsRow(AIcons.feedback, "Report a problem") { panel = SettingsPanel.REPORT }
-                SettingsRow(AIcons.tick, "About") { panel = SettingsPanel.ABOUT }
-                SettingsRow(AIcons.clock, "Updates") { panel = SettingsPanel.UPDATES }
+                SettingsRow(AIcons.hHelp, "Help") { panel = SettingsPanel.HELP }
+                SettingsRow(AIcons.hReportProblem, "Report a problem") { panel = SettingsPanel.REPORT }
+                SettingsRow(AIcons.hAbout, "About") { panel = SettingsPanel.ABOUT }
+                SettingsRow(AIcons.hUpdates, "Updates") { panel = SettingsPanel.UPDATES }
             }
             notice?.let {
                 Spacer(Modifier.height(14.dp))
