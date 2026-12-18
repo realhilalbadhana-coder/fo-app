@@ -262,7 +262,7 @@ fun Composer(
             )
         }
         if (onMore != null) {
-            IconButtonTint(AIcons.more, "More options", Light.ink, 22, onClick = onMore)
+            IconButtonTint(AIcons.hMore, "More options", Light.ink, 22, onClick = onMore)
             Spacer(Modifier.width(2.dp))
         }
         // The trailing control morphs between stop, voice and send instead of swapping, so the
