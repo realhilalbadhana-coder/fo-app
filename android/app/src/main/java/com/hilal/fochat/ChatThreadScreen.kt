@@ -505,22 +505,22 @@ internal fun ThreadTurn(
         ) {
             if (message.turnIndex >= 0) {
                 IconButtonTint(
-                    AIcons.thumbUp, "Good answer",
+                    AIcons.hLike, "Good answer",
                     if (vote == true) Light.ink else Light.textSecondary, 19,
                     onClick = { onVote(true) },
                 )
                 IconButtonTint(
-                    AIcons.thumbDown, "Bad answer",
+                    AIcons.hDislike, "Bad answer",
                     if (vote == false) Light.ink else Light.textSecondary, 19,
                     onClick = { onVote(false) },
                 )
             }
             if (onRetry != null) IconButtonTint(AIcons.retry, "Ask again", Light.textSecondary, 19, onClick = onRetry)
             IconButtonTint(AIcons.share, "Share", Light.textSecondary, 19, onClick = { onShare(message.text) })
-            IconButtonTint(AIcons.copy, "Copy", Light.textSecondary, 19, onClick = { onCopy(message.text) })
-            if (onSpeak != null) IconButtonTint(AIcons.speaker, "Read aloud", Light.textSecondary, 19, onClick = { onSpeak(message.text) })
+            IconButtonTint(AIcons.hCopy, "Copy", Light.textSecondary, 19, onClick = { onCopy(message.text) })
+            if (onSpeak != null) IconButtonTint(AIcons.hVolume, "Read aloud", Light.textSecondary, 19, onClick = { onSpeak(message.text) })
             Box {
-                IconButtonTint(AIcons.more, "More", Light.textSecondary, 19, onClick = { menu = true })
+                IconButtonTint(AIcons.hMore, "More", Light.textSecondary, 19, onClick = { menu = true })
                 DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                     DropdownMenuItem(
                         text = { Text("Copy answer", color = Light.ink, fontSize = 15.sp) },
