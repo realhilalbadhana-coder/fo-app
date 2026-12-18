@@ -48,8 +48,8 @@ object RefIcons {
 @DrawableRes val RefShare = R.drawable.ic_r_share
 @DrawableRes val RefPin = R.drawable.ic_r_pin
 @DrawableRes val RefRename = R.drawable.ic_r_rename
-@DrawableRes val RefBin = R.drawable.ic_r_bin
-@DrawableRes val RefDots = R.drawable.ic_r_dots
+@DrawableRes val RefBin = R.drawable.h_ic_delete
+@DrawableRes val RefDots = R.drawable.h_ic_more
 
 /**
  * The compose mark from the reference layout: Symbols' edit glyph inside the tappable ring.
@@ -62,14 +62,14 @@ fun RefComposeMark(onClick: (() -> Unit)?, size: Dp = 24.dp, tint: Color = Light
             .then(if (onClick == null) Modifier else Modifier.pressable(onClick = onClick)),
         contentAlignment = Alignment.Center,
     ) {
-        RefIcon(R.drawable.ic_r_rename, "New chat", tint = tint, size = size)
+        RefIcon(R.drawable.h_ic_branch_in_new_chat, "New chat", tint = tint, size = size)
     }
 }
 
 /** The small marks the menus and the composer use, all from Material Symbols. */
 @Composable
 fun RefVoiceMark(size: Dp = 27.dp, tint: Color = Light.refInk) {
-    RefIcon(R.drawable.ic_r_waveform, "Voice", tint = tint, size = size)
+    RefIcon(R.drawable.h_ic_voice, "Voice", tint = tint, size = size)
 }
 
 @Composable
