@@ -16,14 +16,14 @@ import androidx.compose.ui.unit.dp
  * nothing looks borrowed from another app.
  */
 object AIcons {
-    // Hilal's own vector drawables, used exactly as he sent them.
+    // Hilal's own vector drawables, used exactly as he sent them and tinted at draw time.
     @DrawableRes val hManageAccount = R.drawable.h_ic_manage_account
     @DrawableRes val hUsageLimits = R.drawable.h_ic_usage_limits
     @DrawableRes val hNotifications = R.drawable.h_ic_notifications
     @DrawableRes val hMemory = R.drawable.h_ic_personal_intelligence
     @DrawableRes val hAvatar = R.drawable.h_ic_avatar
     @DrawableRes val hTaskSettings = R.drawable.h_ic_task_settings
-    @DrawableRes val hGems = R.drawable.h_ic_gem_manager
+    @DrawableRes val hModel = R.drawable.h_ic_gem_manager
     @DrawableRes val hTheme = R.drawable.h_ic_theme
     @DrawableRes val hVoice = R.drawable.h_ic_voice
     @DrawableRes val hMedia = R.drawable.h_ic_media
@@ -31,6 +31,7 @@ object AIcons {
     @DrawableRes val hHistory = R.drawable.h_ic_gemini_history
     @DrawableRes val hImportMemory = R.drawable.h_ic_import_memory
     @DrawableRes val hPublicLinks = R.drawable.h_ic_public_links
+    @DrawableRes val hYourPublicLinks = R.drawable.h_ic_your_public_links
     @DrawableRes val hPrivacy = R.drawable.h_ic_privacy_help_hub
     @DrawableRes val hContactInfo = R.drawable.h_ic_contact_info
     @DrawableRes val hAbout = R.drawable.h_ic_about
@@ -38,58 +39,69 @@ object AIcons {
     @DrawableRes val hReportProblem = R.drawable.h_ic_report_problem
     @DrawableRes val hHelp = R.drawable.h_ic_help
     @DrawableRes val hBrowser = R.drawable.h_ic_browser
+
+    // The rest of his set, used across the drawer, composer, chat actions and menus.
+    @DrawableRes val hLibrary = R.drawable.h_ic_files
+    @DrawableRes val hFiles = R.drawable.h_ic_files_attachment
+    @DrawableRes val hImages = R.drawable.h_ic_photos
+    @DrawableRes val hPhotos = R.drawable.h_ic_photos
+    @DrawableRes val hCreateImage = R.drawable.h_ic_create_image
+    @DrawableRes val hCreateVideo = R.drawable.h_ic_create_video
+    @DrawableRes val hCreateMusic = R.drawable.h_ic_create_music
+    @DrawableRes val hCamera = R.drawable.h_ic_camera
+    @DrawableRes val hCanvas = R.drawable.h_ic_canvas
+    @DrawableRes val hStudents = R.drawable.h_ic_guided_learning
+    @DrawableRes val hDeepResearch = R.drawable.h_ic_deep_research
+    @DrawableRes val hNewChat = R.drawable.h_ic_branch_in_new_chat
+    @DrawableRes val hBranch = R.drawable.h_ic_branch
+    @DrawableRes val hNewNotebook = R.drawable.h_ic_add_to_notebook
+    @DrawableRes val hNotebook = R.drawable.h_ic_notebook
+    @DrawableRes val hMore = R.drawable.h_ic_more
+    @DrawableRes val hCopy = R.drawable.h_ic_copy
+    @DrawableRes val hLike = R.drawable.h_ic_like
+    @DrawableRes val hDislike = R.drawable.h_ic_dislike
+    @DrawableRes val hDelete = R.drawable.h_ic_delete
+    @DrawableRes val hVolume = R.drawable.h_ic_volume
+    @DrawableRes val hExport = R.drawable.h_ic_export
+    @DrawableRes val hExportDocs = R.drawable.h_ic_export_to_docs
+    @DrawableRes val hDrive = R.drawable.h_ic_drive
+    @DrawableRes val hGmail = R.drawable.h_ic_gmail
+    @DrawableRes val hFeedback = R.drawable.h_ic_feedback
+    @DrawableRes val hViewCode = R.drawable.h_ic_view_code
+    @DrawableRes val hSkills = R.drawable.h_ic_skills_apps
+
+    // Controls with no icon in his set yet; these stay on Material Symbols and are on the list
+    // sent back to him.
+    @DrawableRes val arrowDown = R.drawable.ic_a_arrow_down
+    @DrawableRes val bulb = R.drawable.ic_a_bulb
+    @DrawableRes val cap = R.drawable.ic_a_cap
+    @DrawableRes val globe = R.drawable.ic_a_globe
+    @DrawableRes val notebook = R.drawable.ic_a_notebook
+    @DrawableRes val speaker = R.drawable.ic_a_speaker
     @DrawableRes val menu = R.drawable.ic_a_menu
     @DrawableRes val pencil = R.drawable.ic_a_pencil
-    @DrawableRes val more = R.drawable.ic_a_more
     @DrawableRes val plus = R.drawable.ic_a_plus
     @DrawableRes val mic = R.drawable.ic_a_mic
     @DrawableRes val waveform = R.drawable.ic_a_waveform
     @DrawableRes val image = R.drawable.ic_a_image
-    @DrawableRes val camera = R.drawable.ic_a_camera
-    @DrawableRes val video = R.drawable.ic_a_video
-    @DrawableRes val music = R.drawable.ic_a_music
-    @DrawableRes val canvas = R.drawable.ic_a_canvas
-    @DrawableRes val library = R.drawable.ic_a_library
     @DrawableRes val clock = R.drawable.ic_a_clock
-    @DrawableRes val cap = R.drawable.ic_a_cap
-    @DrawableRes val notebook = R.drawable.ic_a_notebook
     @DrawableRes val chat = R.drawable.ic_a_chat
-    @DrawableRes val bookOpen = R.drawable.ic_a_book_open
     @DrawableRes val swap = R.drawable.ic_a_swap
-    @DrawableRes val list = R.drawable.ic_a_list
     @DrawableRes val gear = R.drawable.ic_a_gear
-    @DrawableRes val thumbUp = R.drawable.ic_a_thumb_up
-    @DrawableRes val thumbDown = R.drawable.ic_a_thumb_down
-    @DrawableRes val copy = R.drawable.ic_a_copy
     @DrawableRes val share = R.drawable.ic_a_share
-    @DrawableRes val speaker = R.drawable.ic_a_speaker
     @DrawableRes val chevronDown = R.drawable.ic_a_chevron_down
     @DrawableRes val close = R.drawable.ic_a_close
     @DrawableRes val search = R.drawable.ic_a_search
-    @DrawableRes val arrowDown = R.drawable.ic_a_arrow_down
-    @DrawableRes val bulb = R.drawable.ic_a_bulb
-    @DrawableRes val notif = R.drawable.ic_a_notif
-    @DrawableRes val newChat = R.drawable.ic_a_newchat
-    @DrawableRes val images = R.drawable.ic_a_images
-    @DrawableRes val newNotebook = R.drawable.ic_a_newnotebook
-
     @DrawableRes val pin = R.drawable.ic_a_pin
     @DrawableRes val pencilDotted = R.drawable.ic_a_pencil_dotted
-    @DrawableRes val filter = R.drawable.ic_a_filter
-    @DrawableRes val globe = R.drawable.ic_a_globe
-    @DrawableRes val moon = R.drawable.ic_a_moon
     @DrawableRes val back = R.drawable.ic_a_back
     @DrawableRes val arrowUp = R.drawable.ic_a_arrow_up
     @DrawableRes val stop = R.drawable.ic_a_stop
     @DrawableRes val retry = R.drawable.ic_a_retry
     @DrawableRes val tick = R.drawable.ic_a_tick
-    @DrawableRes val lineFace = R.drawable.ic_line_face
-    @DrawableRes val linePerson = R.drawable.ic_line_person
-    @DrawableRes val lineMask = R.drawable.ic_line_mask
-    @DrawableRes val lineChart = R.drawable.ic_line_chart
-    @DrawableRes val lineWrench = R.drawable.ic_line_wrench
 }
 
+/** One icon, tinted at draw time, so his own colours never fight the theme. */
 @Composable
 fun AIcon(
     @DrawableRes icon: Int,
