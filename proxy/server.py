@@ -164,6 +164,7 @@ CANARY_INTERVAL_SECONDS = int(os.environ.get("CANARY_INTERVAL_SECONDS", str(3600
 CANARY_ACCOUNTS_PER_CYCLE = int(os.environ.get("CANARY_ACCOUNTS_PER_CYCLE", "5"))
 CANARY_ENABLED = os.environ.get("CANARY_ENABLED", "1") not in ("0", "false", "False")
 CANARY_PROBE_GAP_SECONDS = float(os.environ.get("CANARY_PROBE_GAP_SECONDS", "4"))
+CANARY_RETRY_GAP_SECONDS = float(os.environ.get("CANARY_RETRY_GAP_SECONDS", "3"))
 
 GITHUB_CLIENT_ID = os.environ.get("GITHUB_CLIENT_ID", "").strip()
 GITHUB_CLIENT_SECRET = os.environ.get("GITHUB_CLIENT_SECRET", "").strip()
@@ -667,9 +668,21 @@ def run_canary_for_account(account_id, record):
     result.pop("lastTerm", None)
     result["checks"] = int(result.get("checks", 0)) + 1
     result["lastRunAt"] = agg["lastRunAt"]
-    try:
-        answer, _conversation, _status = ask_canary(CANARY_PROMPT)
-    except Exception as exc:
+    answer = None
+    exc_seen = None
+    # One retry: a single upstream hiccup is not a health failure. Only a probe that fails
+    # twice in a row is counted, so the counter means the model really is not answering.
+    for attempt in (1, 2):
+        try:
+            answer, _conversation, _status = ask_canary(CANARY_PROMPT)
+            exc_seen = None
+            break
+        except Exception as exc:
+            exc_seen = exc
+            if attempt == 1:
+                time.sleep(CANARY_RETRY_GAP_SECONDS)
+    if exc_seen is not None:
+        exc = exc_seen
         result["lastResult"] = "error"
         result["failures"] = int(result.get("failures", 0)) + 1
         agg["failures"] += 1
