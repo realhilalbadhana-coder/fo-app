@@ -163,6 +163,7 @@ CANARY_PROMPT = (
 CANARY_INTERVAL_SECONDS = int(os.environ.get("CANARY_INTERVAL_SECONDS", str(3600)))
 CANARY_ACCOUNTS_PER_CYCLE = int(os.environ.get("CANARY_ACCOUNTS_PER_CYCLE", "5"))
 CANARY_ENABLED = os.environ.get("CANARY_ENABLED", "1") not in ("0", "false", "False")
+CANARY_PROBE_GAP_SECONDS = float(os.environ.get("CANARY_PROBE_GAP_SECONDS", "4"))
 
 GITHUB_CLIENT_ID = os.environ.get("GITHUB_CLIENT_ID", "").strip()
 GITHUB_CLIENT_SECRET = os.environ.get("GITHUB_CLIENT_SECRET", "").strip()
@@ -633,8 +634,15 @@ def evaluate(answer, data, message_text, context_text):
 
 
 # --------------------------------------------------------------------- canary
-def _note_canary_fail(kind):
-    CANARY_AGG["lastFail"] = {"kind": kind, "at": datetime.now(timezone.utc).isoformat()}
+def _note_canary_fail(kind, detail=""):
+    # A short, sanitised reason travels with the failure so a probe error can be told apart
+    # from a timeout or a rate limit without digging through the host's logs.
+    CANARY_AGG["lastFail"] = {
+        "kind": kind,
+        "at": datetime.now(timezone.utc).isoformat(),
+        "detail": (detail or "")[:120],
+        "keyIndex": _canary_key_index(),
+    }
 
 
 def _canary_key_index():
@@ -658,8 +666,9 @@ def run_canary_for_account(account_id, record):
         result["lastResult"] = "error"
         result["failures"] = int(result.get("failures", 0)) + 1
         agg["failures"] += 1
-        print("CANARY ERROR: account probe could not run (%s)" % type(exc).__name__, flush=True)
-        _note_canary_fail("error")
+        reason = getattr(exc, "message", "") or str(exc)
+        print("CANARY ERROR: account probe could not run (%s: %s)" % (type(exc).__name__, reason[:160]), flush=True)
+        _note_canary_fail("error", "%s: %s" % (type(exc).__name__, reason))
         record["canary"] = result
         STORE.save_account(account_id, record)
         return
@@ -687,6 +696,9 @@ def canary_loop():
             record = STORE.account(account_id)
             if record:
                 run_canary_for_account(account_id, record)
+                # Space the probes out: five back-to-back calls can look like a burst to the
+                # upstream and come back as rate limits, which is not the same as a bad key.
+                time.sleep(CANARY_PROBE_GAP_SECONDS)
         time.sleep(max(600, CANARY_INTERVAL_SECONDS))
 
 
