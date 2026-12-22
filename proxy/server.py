@@ -634,7 +634,13 @@ def evaluate(answer, data, message_text, context_text):
 
 
 # --------------------------------------------------------------------- canary
-def _note_canary_fail(kind, detail=""):
+def _account_label(account_id):
+    """A short, non-reversible label so a failure can name its account without exposing the id."""
+    import hashlib
+    return hashlib.sha256(str(account_id).encode()).hexdigest()[:8]
+
+
+def _note_canary_fail(kind, detail="", account_id=None):
     # A short, sanitised reason travels with the failure so a probe error can be told apart
     # from a timeout or a rate limit without digging through the host's logs.
     CANARY_AGG["lastFail"] = {
@@ -642,6 +648,7 @@ def _note_canary_fail(kind, detail=""):
         "at": datetime.now(timezone.utc).isoformat(),
         "detail": (detail or "")[:120],
         "keyIndex": _canary_key_index(),
+        "account": _account_label(account_id) if account_id else None,
     }
 
 
@@ -668,7 +675,7 @@ def run_canary_for_account(account_id, record):
         agg["failures"] += 1
         reason = getattr(exc, "message", "") or str(exc)
         print("CANARY ERROR: account probe could not run (%s: %s)" % (type(exc).__name__, reason[:160]), flush=True)
-        _note_canary_fail("error", "%s: %s" % (type(exc).__name__, reason))
+        _note_canary_fail("error", "%s: %s" % (type(exc).__name__, reason), account_id)
         record["canary"] = result
         STORE.save_account(account_id, record)
         return
@@ -681,7 +688,7 @@ def run_canary_for_account(account_id, record):
             "CANARY FAILURE: an account probe matched %d protected term(s)" % len(hits),
             flush=True,
         )
-        _note_canary_fail("leak")
+        _note_canary_fail("leak", "", account_id)
     else:
         result["lastResult"] = "ok"
     record["canary"] = result
