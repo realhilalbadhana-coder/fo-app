@@ -589,7 +589,13 @@ def ask_canary(message_text):
             messages, "auto", max_tokens=MAX_ANSWER_TOKENS, start_index=_canary_key_index(),
         )
     except providers.ProviderError as error:
-        raise UpstreamError(502, "model_unavailable", error.message)
+        # The reason (http_429, timeout, empty, bad_json) is what tells a rate limit apart
+        # from a dead key, so it travels with the failure.
+        raise UpstreamError(
+            502,
+            "model_unavailable",
+            "%s [%s]" % (error.message, getattr(error, "reason", "unknown")),
+        )
     return text, None, "complete"
 
 
