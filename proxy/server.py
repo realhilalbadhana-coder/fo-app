@@ -164,7 +164,9 @@ CANARY_INTERVAL_SECONDS = int(os.environ.get("CANARY_INTERVAL_SECONDS", str(3600
 CANARY_ACCOUNTS_PER_CYCLE = int(os.environ.get("CANARY_ACCOUNTS_PER_CYCLE", "5"))
 CANARY_ENABLED = os.environ.get("CANARY_ENABLED", "1") not in ("0", "false", "False")
 CANARY_PROBE_GAP_SECONDS = float(os.environ.get("CANARY_PROBE_GAP_SECONDS", "4"))
-CANARY_RETRY_GAP_SECONDS = float(os.environ.get("CANARY_RETRY_GAP_SECONDS", "3"))
+CANARY_RETRY_GAPS = tuple(
+    float(part) for part in os.environ.get("CANARY_RETRY_GAPS", "5,15").split(",") if part.strip()
+)
 
 GITHUB_CLIENT_ID = os.environ.get("GITHUB_CLIENT_ID", "").strip()
 GITHUB_CLIENT_SECRET = os.environ.get("GITHUB_CLIENT_SECRET", "").strip()
@@ -676,17 +678,17 @@ def run_canary_for_account(account_id, record):
     result["lastRunAt"] = agg["lastRunAt"]
     answer = None
     exc_seen = None
-    # One retry: a single upstream hiccup is not a health failure. Only a probe that fails
-    # twice in a row is counted, so the counter means the model really is not answering.
-    for attempt in (1, 2):
+    # The upstream returns 503s in short bursts. A probe has to fail every attempt, with
+    # backoff between them, before it counts as a failure of the service.
+    for attempt, gap in enumerate(CANARY_RETRY_GAPS, start=1):
         try:
             answer, _conversation, _status = ask_canary(CANARY_PROMPT)
             exc_seen = None
             break
         except Exception as exc:
             exc_seen = exc
-            if attempt == 1:
-                time.sleep(CANARY_RETRY_GAP_SECONDS)
+            if attempt <= len(CANARY_RETRY_GAPS):
+                time.sleep(gap)
     if exc_seen is not None:
         exc = exc_seen
         result["lastResult"] = "error"
@@ -694,7 +696,14 @@ def run_canary_for_account(account_id, record):
         agg["failures"] += 1
         reason = getattr(exc, "message", "") or str(exc)
         print("CANARY ERROR: account probe could not run (%s: %s)" % (type(exc).__name__, reason[:160]), flush=True)
-        _note_canary_fail("error", "%s: %s" % (type(exc).__name__, reason), account_id)
+        kind = "error"
+        if "http_503" in reason or "http_502" in reason or "http_504" in reason:
+            kind = "upstream_5xx"
+        elif "http_429" in reason:
+            kind = "upstream_429"
+        elif "timeout" in reason:
+            kind = "upstream_timeout"
+        _note_canary_fail(kind, "%s: %s" % (type(exc).__name__, reason), account_id)
         record["canary"] = result
         STORE.save_account(account_id, record)
         return
